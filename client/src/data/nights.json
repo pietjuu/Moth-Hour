@@ -1,0 +1,342 @@
+[
+  {
+    "id": 1,
+    "title": "First Shift",
+    "tagline": "The bookmites are hungry tonight. Light a lamp and hold the aisles.",
+    "seed": 101,
+    "defenders": ["inkwell", "slinger", "bookend", "lamp"],
+    "introduces": [
+      { "kind": "defender", "id": "inkwell" },
+      { "kind": "defender", "id": "slinger" },
+      { "kind": "defender", "id": "lamp" },
+      { "kind": "defender", "id": "bookend" },
+      { "kind": "pest", "id": "bookmite" }
+    ],
+    "firstWaveDelay": 40,
+    "waves": [
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 2, "every": 14, "col": 2 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 4, "every": 10, "col": [1, 3, 2, 4] }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 6, "every": 7, "col": "random" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "title": "Quicksilver",
+    "tagline": "Something silver flickers between the shelves. It is fast.",
+    "seed": 202,
+    "defenders": ["inkwell", "slinger", "bookend", "lamp"],
+    "introduces": [
+      { "kind": "pest", "id": "silverfish" }
+    ],
+    "firstWaveDelay": 30,
+    "waves": [
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 3, "every": 8, "col": [2, 3, 2] },
+          { "pest": "silverfish", "count": 1, "at": 12, "col": 3 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 4, "every": 7, "col": [1, 4, 2, 3] },
+          { "pest": "silverfish", "count": 3, "at": 6, "every": 9, "col": [2, 4, 1] }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 5, "every": 6 },
+          { "pest": "silverfish", "count": 4, "at": 4, "every": 6 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 6, "every": 4 },
+          { "pest": "silverfish", "count": 6, "at": 3, "every": 4 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "title": "Staple Diet",
+    "tagline": "The pests come in crowds now. Time to bite back.",
+    "seed": 303,
+    "defenders": ["inkwell", "slinger", "bookend", "lamp", "stapler"],
+    "introduces": [
+      { "kind": "defender", "id": "stapler" }
+    ],
+    "firstWaveDelay": 30,
+    "waves": [
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 4, "every": 6, "col": [2, 3, 2, 3] },
+          { "pest": "silverfish", "count": 1, "at": 14, "col": 1 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 6, "every": 5, "col": [1, 1, 4, 4, 2, 3] },
+          { "pest": "silverfish", "count": 2, "at": 8, "every": 8, "col": [2, 3] }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 8, "every": 3.5, "col": [2, 2, 3, 3, 1, 4, 2, 3] },
+          { "pest": "silverfish", "count": 3, "at": 6, "every": 6 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 10, "every": 3 },
+          { "pest": "silverfish", "count": 5, "at": 4, "every": 4 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "title": "Moth Hour",
+    "tagline": "Wings in the dark. Whatever you light, they will find.",
+    "seed": 404,
+    "defenders": ["inkwell", "slinger", "bookend", "lamp", "stapler"],
+    "introduces": [
+      { "kind": "pest", "id": "moth" }
+    ],
+    "firstWaveDelay": 30,
+    "waves": [
+      {
+        "groups": [
+          { "pest": "moth", "count": 2, "every": 8 },
+          { "pest": "bookmite", "count": 3, "at": 4, "every": 7 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "moth", "count": 4, "every": 6 },
+          { "pest": "bookmite", "count": 4, "at": 3, "every": 6 },
+          { "pest": "silverfish", "count": 2, "at": 10, "every": 8 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "moth", "count": 6, "every": 5 },
+          { "pest": "bookmite", "count": 5, "at": 2, "every": 5 },
+          { "pest": "silverfish", "count": 3, "at": 8, "every": 6 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "moth", "count": 8, "every": 4 },
+          { "pest": "bookmite", "count": 6, "at": 2, "every": 4 },
+          { "pest": "silverfish", "count": 4, "at": 6, "every": 5 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "title": "Second Wind",
+    "tagline": "A paper fan unfolds on the desk. Some nights you just need a breather.",
+    "seed": 505,
+    "defenders": ["inkwell", "slinger", "bookend", "lamp", "stapler", "fan"],
+    "introduces": [
+      { "kind": "defender", "id": "fan" }
+    ],
+    "firstWaveDelay": 30,
+    "waves": [
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 4, "every": 6, "col": [2, 3, 2, 3] },
+          { "pest": "silverfish", "count": 2, "at": 8, "every": 8, "col": [1, 4] }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 5, "every": 5 },
+          { "pest": "silverfish", "count": 3, "at": 4, "every": 6 },
+          { "pest": "moth", "count": 2, "at": 10, "every": 8 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 8, "every": 3.5 },
+          { "pest": "silverfish", "count": 5, "at": 3, "every": 4 },
+          { "pest": "moth", "count": 3, "at": 8, "every": 6 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 10, "every": 3 },
+          { "pest": "silverfish", "count": 7, "at": 2, "every": 3 },
+          { "pest": "moth", "count": 4, "at": 6, "every": 5 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 12, "every": 2.5 },
+          { "pest": "silverfish", "count": 9, "at": 2, "every": 2.5 },
+          { "pest": "moth", "count": 5, "at": 5, "every": 4 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "title": "Bleeding Ink",
+    "tagline": "Your inkwells taste delicious, apparently.",
+    "seed": 606,
+    "defenders": ["inkwell", "slinger", "bookend", "lamp", "stapler", "fan"],
+    "introduces": [
+      { "kind": "pest", "id": "leech" }
+    ],
+    "firstWaveDelay": 30,
+    "waves": [
+      {
+        "groups": [
+          { "pest": "leech", "count": 1, "col": 2 },
+          { "pest": "bookmite", "count": 3, "at": 6, "every": 7, "col": [1, 3, 4] },
+          { "pest": "leech", "count": 1, "at": 22, "col": 3 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "leech", "count": 3, "every": 8 },
+          { "pest": "bookmite", "count": 5, "at": 3, "every": 5 },
+          { "pest": "silverfish", "count": 3, "at": 8, "every": 6 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "leech", "count": 4, "every": 6 },
+          { "pest": "bookmite", "count": 6, "at": 2, "every": 4 },
+          { "pest": "moth", "count": 4, "at": 6, "every": 5 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "leech", "count": 5, "every": 5 },
+          { "pest": "bookmite", "count": 8, "at": 2, "every": 3.5 },
+          { "pest": "silverfish", "count": 5, "at": 4, "every": 4 },
+          { "pest": "moth", "count": 3, "at": 10, "every": 5 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "leech", "count": 7, "every": 4 },
+          { "pest": "bookmite", "count": 10, "at": 2, "every": 3 },
+          { "pest": "silverfish", "count": 6, "at": 3, "every": 3 },
+          { "pest": "moth", "count": 5, "at": 6, "every": 4 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "title": "Dust Jacket",
+    "tagline": "The dust under the oldest shelves has started to move.",
+    "seed": 707,
+    "defenders": ["inkwell", "slinger", "bookend", "lamp", "stapler", "fan"],
+    "introduces": [
+      { "kind": "pest", "id": "golem" }
+    ],
+    "firstWaveDelay": 35,
+    "waves": [
+      {
+        "groups": [
+          { "pest": "golem", "count": 1, "col": 2 },
+          { "pest": "bookmite", "count": 2, "at": 12, "every": 8, "col": [1, 3] }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "golem", "count": 1, "col": 3 },
+          { "pest": "bookmite", "count": 4, "at": 4, "every": 5 },
+          { "pest": "silverfish", "count": 2, "at": 10, "every": 6 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "golem", "count": 2, "every": 12 },
+          { "pest": "leech", "count": 3, "at": 4, "every": 7 },
+          { "pest": "moth", "count": 3, "at": 8, "every": 5 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "golem", "count": 3, "every": 10 },
+          { "pest": "bookmite", "count": 8, "at": 2, "every": 3.5 },
+          { "pest": "silverfish", "count": 4, "at": 5, "every": 4 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "golem", "count": 4, "every": 8 },
+          { "pest": "leech", "count": 4, "at": 3, "every": 6 },
+          { "pest": "moth", "count": 5, "at": 6, "every": 4 },
+          { "pest": "bookmite", "count": 8, "at": 4, "every": 3 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "title": "The Great Weevil",
+    "tagline": "The floorboards shake. Something enormous wants the last book.",
+    "seed": 808,
+    "defenders": ["inkwell", "slinger", "bookend", "lamp", "stapler", "fan"],
+    "introduces": [
+      { "kind": "pest", "id": "weevil" }
+    ],
+    "firstWaveDelay": 30,
+    "waves": [
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 4, "every": 6, "col": [2, 3, 2, 3] },
+          { "pest": "silverfish", "count": 2, "at": 9, "every": 9, "col": [2, 3] }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "golem", "count": 1, "col": 3 },
+          { "pest": "moth", "count": 3, "at": 4, "every": 5 },
+          { "pest": "leech", "count": 2, "at": 8, "every": 6 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "bookmite", "count": 8, "every": 3.5 },
+          { "pest": "silverfish", "count": 5, "at": 3, "every": 4 },
+          { "pest": "leech", "count": 3, "at": 10, "every": 6 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "golem", "count": 3, "every": 10 },
+          { "pest": "moth", "count": 6, "at": 3, "every": 4 },
+          { "pest": "bookmite", "count": 6, "at": 6, "every": 4 }
+        ]
+      },
+      {
+        "groups": [
+          { "pest": "weevil", "count": 1, "col": 2 },
+          { "pest": "bookmite", "count": 8, "at": 10, "every": 4 },
+          { "pest": "silverfish", "count": 6, "at": 14, "every": 4 },
+          { "pest": "moth", "count": 5, "at": 20, "every": 5 },
+          { "pest": "golem", "count": 2, "at": 30, "every": 20 }
+        ]
+      }
+    ]
+  }
+]

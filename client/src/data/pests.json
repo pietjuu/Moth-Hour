@@ -1,0 +1,69 @@
+[
+  {
+    "id": "bookmite",
+    "name": "Bookmite",
+    "hp": 100,
+    "secondsPerCell": 5,
+    "chewDps": 20,
+    "points": 10,
+    "threat": 1,
+    "description": "A papery nibbler. Chews through blockers for 20 damage per second."
+  },
+  {
+    "id": "silverfish",
+    "name": "Silverfish",
+    "hp": 60,
+    "secondsPerCell": 2.5,
+    "chewDps": 15,
+    "points": 10,
+    "threat": 1,
+    "description": "Quick and slippery: crosses the floor twice as fast as a Bookmite."
+  },
+  {
+    "id": "golem",
+    "name": "Dust Golem",
+    "hp": 500,
+    "secondsPerCell": 8,
+    "chewDps": 30,
+    "points": 40,
+    "threat": 5,
+    "description": "A slow heap of library dust. Crumbles into two Bookmites when beaten.",
+    "splitOnDeath": { "pest": "bookmite", "count": 2 }
+  },
+  {
+    "id": "moth",
+    "name": "Lamp Moth",
+    "hp": 80,
+    "secondsPerCell": 4,
+    "chewDps": 0,
+    "points": 15,
+    "threat": 1.5,
+    "description": "Flies over blockers. Every 4 seconds it drifts one aisle toward the brightest aisle.",
+    "flying": true,
+    "seekLight": { "interval": 4 }
+  },
+  {
+    "id": "leech",
+    "name": "Ink Leech",
+    "hp": 120,
+    "secondsPerCell": 5,
+    "chewDps": 20,
+    "points": 20,
+    "threat": 2,
+    "description": "Drinks 10 Ink per second from your well while it chews.",
+    "inkSteal": { "perSecond": 10 }
+  },
+  {
+    "id": "weevil",
+    "name": "The Great Weevil",
+    "hp": 3000,
+    "secondsPerCell": 12,
+    "chewDps": 60,
+    "points": 300,
+    "threat": 40,
+    "description": "Every 20 seconds it snuffs out the nearest lamp for 10 seconds. Too heavy for Paper Fans.",
+    "lampKnockout": { "interval": 20, "duration": 10 },
+    "pushImmune": true,
+    "boss": true
+  }
+]

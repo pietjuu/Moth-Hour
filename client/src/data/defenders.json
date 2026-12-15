@@ -1,0 +1,55 @@
+[
+  {
+    "id": "inkwell",
+    "name": "Inkwell",
+    "cost": 50,
+    "hp": 100,
+    "cooldown": 5,
+    "description": "Brews 25 Ink every 10 seconds. Your only steady source of Ink.",
+    "produce": { "amount": 25, "interval": 10 }
+  },
+  {
+    "id": "slinger",
+    "name": "Band Slinger",
+    "cost": 100,
+    "hp": 100,
+    "cooldown": 5,
+    "description": "Fires a rubber band up its aisle every 1.5 seconds for 20 damage.",
+    "shoot": { "damage": 20, "interval": 1.5, "projectileSpeed": 12 }
+  },
+  {
+    "id": "bookend",
+    "name": "Bookend",
+    "cost": 50,
+    "hp": 800,
+    "cooldown": 20,
+    "description": "Heavy and stubborn. Blocks pests but never attacks."
+  },
+  {
+    "id": "lamp",
+    "name": "Desk Lamp",
+    "cost": 75,
+    "hp": 100,
+    "cooldown": 10,
+    "description": "Lights every cell within 2. Pests in the dark take half damage.",
+    "light": { "radius": 2 }
+  },
+  {
+    "id": "stapler",
+    "name": "Stapler",
+    "cost": 125,
+    "hp": 200,
+    "cooldown": 15,
+    "description": "Staples the cell directly above it for 60 damage per second.",
+    "melee": { "damage": 30, "interval": 0.5 }
+  },
+  {
+    "id": "fan",
+    "name": "Paper Fan",
+    "cost": 75,
+    "hp": 100,
+    "cooldown": 15,
+    "description": "Every 8 seconds blows pests within 3 cells back one cell. No damage.",
+    "gust": { "interval": 8, "radius": 3, "push": 1 }
+  }
+]

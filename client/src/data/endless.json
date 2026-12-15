@@ -1,0 +1,19 @@
+{
+  "defenders": ["inkwell", "slinger", "bookend", "lamp", "stapler", "fan"],
+  "firstWaveDelay": 25,
+  "breather": 4,
+  "maxWait": 25,
+  "budget": { "base": 4, "perWave": 2, "accel": 0.08 },
+  "maxPestsPerWave": 60,
+  "spawnInterval": { "start": 3.5, "min": 0.8, "decayPerWave": 0.1, "jitter": 0.35 },
+  "hpScaling": { "fromWave": 12, "perWave": 0.05 },
+  "pests": [
+    { "pest": "bookmite", "fromWave": 1, "weight": 6 },
+    { "pest": "silverfish", "fromWave": 2, "weight": 4 },
+    { "pest": "moth", "fromWave": 4, "weight": 3 },
+    { "pest": "leech", "fromWave": 6, "weight": 2 },
+    { "pest": "golem", "fromWave": 8, "weight": 1.5 }
+  ],
+  "boss": { "pest": "weevil", "firstWave": 10, "every": 10, "escortShare": 0.6, "escortDelay": 4 },
+  "waveClearBonus": 25
+}

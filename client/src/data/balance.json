@@ -1,0 +1,20 @@
+{
+  "board": { "cols": 6, "rows": 8 },
+  "ticksPerSecond": 60,
+  "startInk": 150,
+  "pages": 5,
+  "darkDamageMultiplier": 0.5,
+  "refundRatio": 0.5,
+  "pest": {
+    "spawnY": -0.5,
+    "bodyRadius": 0.3,
+    "targetableY": -0.3,
+    "pushMinY": 0.5,
+    "splitSpread": 0.4
+  },
+  "waves": {
+    "breather": 5,
+    "maxWait": 30
+  },
+  "maxLivePests": 100
+}
