@@ -1,0 +1,41 @@
+# Development: docker compose -f compose.dev.yaml up --build   ->   http://localhost:5173
+# Source folders are bind-mounted; Vite hot-reloads the client and node --watch restarts the API.
+# Run the tests inside the dev containers:
+#   docker compose -f compose.dev.yaml run --rm --no-deps client npm test
+#   docker compose -f compose.dev.yaml run --rm --no-deps api npm test
+name: moth-hour-dev
+
+services:
+  api:
+    build:
+      context: ./api
+      target: dev
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      SCORE_POST_LIMIT: ${SCORE_POST_LIMIT:-10}
+      SCORE_POST_WINDOW_MS: ${SCORE_POST_WINDOW_MS:-60000}
+    volumes:
+      - ./api:/app
+      # Keep the container's node_modules instead of the (empty) host folder.
+      - /app/node_modules
+      - dev-scores:/data
+
+  client:
+    build:
+      context: ./client
+      target: dev
+    environment:
+      API_PROXY_TARGET: http://api:3000
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-false}
+      VITE_ALLOWED_HOSTS: ${VITE_ALLOWED_HOSTS:-}
+    ports:
+      - "${MOTH_HOUR_DEV_PORT:-5173}:5173"
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  dev-scores:

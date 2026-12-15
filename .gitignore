@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.log
+.env
+api/data/
+*.sqlite
+*.sqlite-*
+e2e/test-results/
+e2e/screenshots/

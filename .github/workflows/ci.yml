@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    # arm64 runs natively on the same CPU architecture as a Raspberry Pi 4 (64-bit OS).
+    name: Docker stack (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Unit tests inside Docker
+        run: |
+          docker build --target test --progress plain ./client
+          docker build --target test --progress plain ./api
+
+      - name: Start the production stack
+        run: docker compose up --build --detach --wait --wait-timeout 300
+
+      - name: Smoke test
+        run: ./scripts/smoke-test.sh
+
+      - name: Image sizes and memory use
+        run: |
+          docker image ls --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | grep moth-hour
+          docker stats --no-stream --format '{{.Name}}  mem {{.MemUsage}}  cpu {{.CPUPerc}}'
+
+      - name: Container logs
+        if: always()
+        run: docker compose logs --no-color
+
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes
+
+  dev:
+    name: Dev stack with hot reload (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start the dev stack
+        run: docker compose -f compose.dev.yaml up --build --detach --wait --wait-timeout 300
+
+      - name: Dev server and API proxy answer
+        run: |
+          curl -fsS http://localhost:5173/ | grep -q '<title>Moth Hour</title>'
+          curl -fsS http://localhost:5173/api/health | grep -q '"status":"ok"'
+
+      - name: Tests inside the dev containers
+        run: |
+          docker compose -f compose.dev.yaml run --rm --no-deps client npm test
+          docker compose -f compose.dev.yaml run --rm --no-deps api npm test
+
+      - name: Container logs
+        if: always()
+        run: docker compose -f compose.dev.yaml logs --no-color
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f compose.dev.yaml down --volumes

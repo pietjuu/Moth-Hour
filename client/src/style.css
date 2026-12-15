@@ -1,0 +1,32 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #060a16;
+}
+
+body {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+#game {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+}
+
+#game canvas {
+  display: block;
+}
+
+noscript {
+  display: block;
+  padding: 2rem;
+  color: #f3e6c8;
+  font-family: Georgia, 'Times New Roman', serif;
+}

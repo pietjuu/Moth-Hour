@@ -1,0 +1,50 @@
+# Production: docker compose up --build   ->   http://localhost:8080
+# Healthchecks are defined in each Dockerfile (HEALTHCHECK) and used by depends_on below.
+name: moth-hour
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: "1m"
+      max-file: "3"
+
+services:
+  api:
+    <<: *hardening
+    build:
+      context: ./api
+      target: runtime
+    image: moth-hour-api:local
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SCORE_POST_LIMIT: ${SCORE_POST_LIMIT:-10}
+      SCORE_POST_WINDOW_MS: ${SCORE_POST_WINDOW_MS:-60000}
+    volumes:
+      - scores:/data
+    # No "ports:" on purpose: only the client container (nginx) can reach the API.
+
+  client:
+    <<: *hardening
+    build:
+      context: ./client
+      target: runtime
+    image: moth-hour-client:local
+    ports:
+      - "${MOTH_HOUR_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  # SQLite database with the leaderboard; survives restarts and rebuilds.
+  scores:
