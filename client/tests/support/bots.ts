@@ -27,10 +27,12 @@ export interface NightResult {
 
 const MAX_SECONDS = 1200;
 
-export function playNight(night: NightDef, bot: Bot, options: Partial<SimOptions> = {}): NightResult {
+/** Plays a night to the end. `observe` sees the simulation before every tick. */
+export function playNight(night: NightDef, bot: Bot, options: Partial<SimOptions> = {}, observe?: (sim: Simulation) => void): NightResult {
   const sim = new Simulation({ mode: { kind: 'night', night }, ...options });
   const limit = MAX_SECONDS * sim.tps;
   while (sim.status === 'running' && sim.tick < limit) {
+    observe?.(sim);
     if (sim.tick % bot.thinkEvery === 0) {
       bot.think(sim);
     }

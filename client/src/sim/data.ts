@@ -54,6 +54,10 @@ function text(value: unknown, path: string): string {
   return value;
 }
 
+function optionalText(value: unknown, path: string): string | undefined {
+  return value === undefined ? undefined : text(value, path);
+}
+
 interface NumberRules {
   readonly min?: number;
   readonly max?: number;
@@ -158,7 +162,7 @@ function parseBalance(raw: unknown): BalanceConfig {
 
 function parseDefender(raw: unknown, path: string): DefenderDef {
   const json = object(raw, path);
-  onlyKeys(json, path, ['id', 'name', 'cost', 'hp', 'cooldown', 'description', 'produce', 'shoot', 'melee', 'light', 'gust']);
+  onlyKeys(json, path, ['id', 'name', 'cost', 'hp', 'cooldown', 'description', 'tip', 'produce', 'shoot', 'melee', 'light', 'gust']);
   const base = {
     id: text(json['id'], `${path}.id`),
     name: text(json['name'], `${path}.name`),
@@ -168,6 +172,8 @@ function parseDefender(raw: unknown, path: string): DefenderDef {
     description: text(json['description'], `${path}.description`),
   };
   let def: DefenderDef = base;
+  const tip = optionalText(json['tip'], `${path}.tip`);
+  if (tip !== undefined) def = { ...def, tip };
   if (json['produce'] !== undefined) {
     const p = object(json['produce'], `${path}.produce`);
     onlyKeys(p, `${path}.produce`, ['amount', 'interval']);
@@ -231,7 +237,7 @@ function parseDefender(raw: unknown, path: string): DefenderDef {
 function parsePest(raw: unknown, path: string): PestDef {
   const json = object(raw, path);
   onlyKeys(json, path, [
-    'id', 'name', 'hp', 'secondsPerCell', 'chewDps', 'points', 'threat', 'description',
+    'id', 'name', 'hp', 'secondsPerCell', 'chewDps', 'points', 'threat', 'description', 'tip',
     'flying', 'seekLight', 'inkSteal', 'splitOnDeath', 'lampKnockout', 'pushImmune', 'boss',
   ]);
   let def: PestDef = {
@@ -244,6 +250,8 @@ function parsePest(raw: unknown, path: string): PestDef {
     threat: number(json['threat'], `${path}.threat`, { min: 0.1 }),
     description: text(json['description'], `${path}.description`),
   };
+  const tip = optionalText(json['tip'], `${path}.tip`);
+  if (tip !== undefined) def = { ...def, tip };
   const flying = optionalFlag(json['flying'], `${path}.flying`);
   const pushImmune = optionalFlag(json['pushImmune'], `${path}.pushImmune`);
   const boss = optionalFlag(json['boss'], `${path}.boss`);
@@ -390,12 +398,13 @@ function parseEndless(
   raw: unknown,
   defenders: ReadonlyMap<string, DefenderDef>,
   pests: ReadonlyMap<string, PestDef>,
+  nightCount: number,
 ): EndlessConfig {
   const path = 'endless';
   const json = object(raw, path);
   onlyKeys(json, path, [
     'defenders', 'firstWaveDelay', 'breather', 'maxWait', 'budget', 'maxPestsPerWave',
-    'spawnInterval', 'hpScaling', 'pests', 'boss', 'waveClearBonus',
+    'spawnInterval', 'hpScaling', 'pests', 'boss', 'waveClearBonus', 'unlockAfterNight',
   ]);
   const budget = object(json['budget'], `${path}.budget`);
   const spawn = object(json['spawnInterval'], `${path}.spawnInterval`);
@@ -457,6 +466,7 @@ function parseEndless(
       escortDelay: number(boss['escortDelay'], `${path}.boss.escortDelay`, { min: 0 }),
     },
     waveClearBonus: number(json['waveClearBonus'], `${path}.waveClearBonus`, { integer: true, min: 0 }),
+    unlockAfterNight: number(json['unlockAfterNight'], `${path}.unlockAfterNight`, { integer: true, min: 0, max: nightCount }),
   };
 }
 
@@ -488,7 +498,7 @@ export function buildGameData(raw: RawGameData): GameData {
       throw new DataError(`nights[${i}].id`, `nights must be numbered 1, 2, 3... in order; expected ${i + 1}`);
     }
   });
-  const endless = parseEndless(raw.endless, defenderById, pestById);
+  const endless = parseEndless(raw.endless, defenderById, pestById, nights.length);
   return { balance, defenders, pests, nights, endless, defenderById, pestById };
 }
 

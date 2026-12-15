@@ -2,6 +2,10 @@ import * as Phaser from 'phaser';
 import './style.css';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { NightSelectScene } from './scenes/NightSelectScene';
+import { PauseScene } from './scenes/PauseScene';
+import { ResultScene } from './scenes/ResultScene';
+import { TitleScene } from './scenes/TitleScene';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './ui/layout';
 
 const game = new Phaser.Game({
@@ -19,7 +23,7 @@ const game = new Phaser.Game({
     antialias: true,
     powerPreference: 'high-performance',
   },
-  scene: [BootScene, GameScene],
+  scene: [BootScene, TitleScene, NightSelectScene, GameScene, PauseScene, ResultScene],
 });
 
 // The dev server exposes the game for poking at it from the browser console;

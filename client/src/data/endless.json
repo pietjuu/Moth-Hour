@@ -15,5 +15,6 @@
     { "pest": "golem", "fromWave": 8, "weight": 1.5 }
   ],
   "boss": { "pest": "weevil", "firstWave": 10, "every": 10, "escortShare": 0.6, "escortDelay": 4 },
-  "waveClearBonus": 25
+  "waveClearBonus": 25,
+  "unlockAfterNight": 4
 }

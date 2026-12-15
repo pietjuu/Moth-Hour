@@ -7,7 +7,8 @@
     "chewDps": 20,
     "points": 10,
     "threat": 1,
-    "description": "A papery nibbler. Chews through blockers for 20 damage per second."
+    "description": "A papery nibbler. Chews through blockers for 20 damage per second.",
+    "tip": "Bookmites are slow. One Slinger per aisle stops them, if it has time to shoot."
   },
   {
     "id": "silverfish",
@@ -17,7 +18,8 @@
     "chewDps": 15,
     "points": 10,
     "threat": 1,
-    "description": "Quick and slippery: crosses the floor twice as fast as a Bookmite."
+    "description": "Quick and slippery: crosses the floor twice as fast as a Bookmite.",
+    "tip": "Silverfish are fast but fragile. Slingers low in the aisle get more shots at them."
   },
   {
     "id": "golem",
@@ -28,6 +30,7 @@
     "points": 40,
     "threat": 5,
     "description": "A slow heap of library dust. Crumbles into two Bookmites when beaten.",
+    "tip": "Dust Golems split into two Bookmites when beaten. Keep a blocker behind the first.",
     "splitOnDeath": { "pest": "bookmite", "count": 2 }
   },
   {
@@ -39,6 +42,7 @@
     "points": 15,
     "threat": 1.5,
     "description": "Flies over blockers. Every 4 seconds it drifts one aisle toward the brightest aisle.",
+    "tip": "Lamp Moths fly over blockers toward the brightest aisle. Guard your lit aisles with Slingers.",
     "flying": true,
     "seekLight": { "interval": 4 }
   },
@@ -51,6 +55,7 @@
     "points": 20,
     "threat": 2,
     "description": "Drinks 10 Ink per second from your well while it chews.",
+    "tip": "Ink Leeches drink your Ink while they chew. A Stapler behind the blocker ends that quickly.",
     "inkSteal": { "perSecond": 10 }
   },
   {
@@ -62,6 +67,7 @@
     "points": 300,
     "threat": 40,
     "description": "Every 20 seconds it snuffs out the nearest lamp for 10 seconds. Too heavy for Paper Fans.",
+    "tip": "The Great Weevil snuffs out the nearest lamp every 20 seconds. Spread your lamps so some stay lit.",
     "lampKnockout": { "interval": 20, "duration": 10 },
     "pushImmune": true,
     "boss": true

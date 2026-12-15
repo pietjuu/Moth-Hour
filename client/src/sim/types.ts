@@ -14,6 +14,8 @@ export interface DefenderDef {
   /** Seconds before another defender of this type can be placed. */
   readonly cooldown: number;
   readonly description: string;
+  /** Advice shown after losing a night that introduced it. */
+  readonly tip?: string;
   /** Adds `amount` Ink every `interval` seconds (Inkwell). */
   readonly produce?: { readonly amount: number; readonly interval: number };
   /** Fires a projectile up its own column at the nearest pest above (Band Slinger). */
@@ -38,6 +40,8 @@ export interface PestDef {
   /** Endless-mode wave budget cost. */
   readonly threat: number;
   readonly description: string;
+  /** Advice shown after losing a night that introduced it. */
+  readonly tip?: string;
   /** Flies over defenders instead of stopping to chew them (Lamp Moth). */
   readonly flying?: boolean;
   /** Every `interval` seconds shifts one column toward the brightest column. */
@@ -159,6 +163,8 @@ export interface EndlessConfig {
   };
   /** Score bonus for clearing wave n is waveClearBonus * n. */
   readonly waveClearBonus: number;
+  /** Endless mode opens once this night has been won (0: always open). */
+  readonly unlockAfterNight: number;
 }
 
 export interface GameData {

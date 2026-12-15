@@ -3,7 +3,6 @@ import { GAME_DATA } from '../sim/data';
 import { buildArt } from '../ui/art';
 import { BoardGeometry, COLORS, CSS_COLORS, FONT_SANS, FONT_SERIF, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { addSvgTextures } from '../ui/textures';
-import type { GameSceneData } from './GameScene';
 
 /** First scene: shows the title card while the code-drawn art is turned into textures. */
 export class BootScene extends Phaser.Scene {
@@ -55,8 +54,7 @@ export class BootScene extends Phaser.Scene {
     );
     addSvgTextures(this.textures, art).then(
       () => {
-        const first: GameSceneData = { mode: 'night', night: 1 };
-        this.scene.start('Game', first);
+        this.scene.start('Title');
       },
       (error: unknown) => {
         status.setText(error instanceof Error ? error.message : 'The art could not be drawn.');

@@ -1,19 +1,28 @@
 import * as Phaser from 'phaser';
+import { hasWon, isEndlessUnlocked, isNightUnlocked, progressStore, recordEndless, recordNight, withMuted } from '../progress';
 import { GAME_DATA } from '../sim/data';
 import { cellsInRadius } from '../sim/light';
 import { Simulation, type SimMode } from '../sim/simulation';
-import type { PlaceResult, SimEvent } from '../sim/types';
+import type { NightDef, PlaceResult, SimEvent } from '../sim/types';
+import { lossTip } from '../tips';
+import { Tutorial, type HintTarget } from '../tutorial';
 import { spriteKey } from '../ui/art';
 import { BoardView, DEPTH } from '../ui/BoardView';
 import { CardTray, REMOVE_TOOL } from '../ui/CardTray';
 import { Effects } from '../ui/Effects';
+import { HintPanel, type HintPoint } from '../ui/HintPanel';
+import { isLetter, onKeyDown } from '../ui/keys';
 import { Hud } from '../ui/Hud';
-import { COLORS, CSS_COLORS, FONT_SANS, FONT_SERIF, GAME_HEIGHT, GAME_WIDTH, TRAY_TOP, type CellRef } from '../ui/layout';
+import { COLORS, CSS_COLORS, FONT_SANS, GAME_WIDTH, HUD_HEIGHT, TRAY_TOP, type CellRef } from '../ui/layout';
+import type { PauseSceneData } from './PauseScene';
+import type { ResultSceneData } from './ResultScene';
 
 export type GameSceneData = { readonly mode: 'night'; readonly night: number } | { readonly mode: 'endless'; readonly seed?: number };
 
 /** At most this many simulation ticks per frame; a longer stall is dropped rather than fast-forwarded. */
 const MAX_TICKS_PER_FRAME = 8;
+/** How long the finished board stays in view before the result card. */
+const RESULT_DELAY_MS = 1400;
 
 const PLACE_MESSAGES: Record<Exclude<PlaceResult, 'ok'>, string> = {
   'no-ink': 'Not enough Ink',
@@ -27,23 +36,27 @@ const PLACE_MESSAGES: Record<Exclude<PlaceResult, 'ok'>, string> = {
 /** The board: runs the simulation at a fixed rate and turns input into actions. */
 export class GameScene extends Phaser.Scene {
   #sim!: Simulation;
+  #night: NightDef | null = null;
   #board!: BoardView;
   #hud!: Hud;
   #tray!: CardTray;
   #preview!: Phaser.GameObjects.Graphics;
   #ghost!: Phaser.GameObjects.Image;
   #toast!: Phaser.GameObjects.Text;
-  #hint!: Phaser.GameObjects.Text;
+  #refund!: Phaser.GameObjects.Text;
   #effects!: Effects;
-  #overlay: Phaser.GameObjects.Container | null = null;
+  #tutorial: Tutorial | null = null;
+  #hints: HintPanel | null = null;
   #accumulator = 0;
-  /** Game time in ms: it stops while paused, so animations freeze with the simulation. */
+  /** Game time in ms. It only runs while this scene updates, so animations freeze with the simulation. */
   #clock = 0;
-  #paused = false;
-  #muted = false;
+  /** Set once the night is over; input is ignored from then on. */
+  #finished = false;
   /** Cell under the pointer or the keyboard cursor. */
   #focus: CellRef | null = null;
   #keyboardCursor = false;
+  /** Defenders placed this night, by type, for the advice after a loss. */
+  readonly #placed = new Map<string, number>();
   #data!: GameSceneData;
 
   constructor() {
@@ -59,29 +72,31 @@ export class GameScene extends Phaser.Scene {
     this.#data = data.mode === 'night' || data.mode === 'endless' ? data : { mode: 'night', night: 1 };
     this.#accumulator = 0;
     this.#clock = 0;
-    this.#paused = false;
-    this.#overlay = null;
+    this.#finished = false;
     this.#focus = null;
     this.#keyboardCursor = false;
+    this.#placed.clear();
   }
 
   create(): void {
     const mode = this.#modeFor(this.#data);
+    this.#night = mode.kind === 'night' ? mode.night : null;
     this.#sim = new Simulation({ mode, ...(this.#data.mode === 'endless' && this.#data.seed !== undefined ? { seed: this.#data.seed } : {}) });
     const sim = this.#sim;
+    const progress = progressStore().value;
 
     this.#board = new BoardView(this, sim);
     this.#preview = this.add.graphics().setDepth(DEPTH.preview);
     this.#ghost = this.add.image(0, 0, spriteKey(sim.roster[0] ?? 'inkwell')).setAlpha(0.55).setVisible(false).setDepth(DEPTH.effects);
     this.#hud = new Hud(this, sim, this.#board.geometry, {
-      title: mode.kind === 'night' ? `Night ${mode.night.id} · ${mode.night.title}` : 'Endless night',
-      onPause: () => this.#togglePause(),
+      title: this.#title(),
+      onPause: () => this.#pause(),
       onToggleSound: () => this.#toggleSound(),
-      muted: this.#muted,
+      muted: progress.muted,
     });
     this.#tray = new CardTray(this, sim, (id) => this.#select(id));
     this.#effects = new Effects(this, this.#board, this.#hud, sim, { showPoints: mode.kind === 'endless' });
-    this.#hint = this.add
+    this.#refund = this.add
       .text(0, 0, '', { fontFamily: FONT_SANS, fontSize: '20px', color: CSS_COLORS.amberLight, fontStyle: 'bold', stroke: '#060a16', strokeThickness: 4 })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.effects + 4)
@@ -92,24 +107,41 @@ export class GameScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay)
       .setAlpha(0);
 
+    // Night 1 explains itself until it has been won once.
+    const geo = this.#board.geometry;
+    if (this.#night?.id === 1 && !hasWon(progress, 1)) {
+      this.#tutorial = new Tutorial();
+      this.#hints = new HintPanel(this, geo.y + geo.cell * 3.6);
+    } else {
+      this.#tutorial = null;
+      this.#hints = null;
+    }
+
     this.#bindInput();
     this.#tray.update();
     this.#hud.update(sim);
+
+    // Leaving the tab pauses the night; coming back from the pause menu refreshes the sound icon.
+    const onHidden = (): void => this.#pause();
+    this.game.events.on(Phaser.Core.Events.HIDDEN, onHidden);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.HIDDEN, onHidden));
+    this.events.on(Phaser.Scenes.Events.RESUME, () => this.#hud.setMuted(progressStore().value.muted));
   }
 
   override update(_time: number, delta: number): void {
-    const frameDelta = this.#paused ? 0 : Math.min(delta, 250);
+    const frameDelta = Math.min(delta, 250);
     this.#clock += frameDelta;
-    if (!this.#paused && this.#sim.status === 'running') {
-      const step = 1000 / this.#sim.tps;
+    const sim = this.#sim;
+    if (sim.status === 'running') {
+      const step = 1000 / sim.tps;
       this.#accumulator += frameDelta;
       let ticks = 0;
       while (this.#accumulator >= step && ticks < MAX_TICKS_PER_FRAME) {
-        this.#sim.step();
+        sim.step();
         this.#accumulator -= step;
         ticks++;
-        this.#handleEvents(this.#sim.drainEvents());
-        if (this.#sim.status !== 'running') {
+        this.#handleEvents(sim.drainEvents());
+        if (sim.status !== 'running') {
           break;
         }
       }
@@ -117,12 +149,21 @@ export class GameScene extends Phaser.Scene {
         this.#accumulator = 0;
       }
     }
-    const alpha = this.#paused || this.#sim.status !== 'running' ? 1 : Math.min(1, this.#accumulator / (1000 / this.#sim.tps));
+    // Anything that happened outside a tick (the dev console hook) still gets shown.
+    this.#handleEvents(sim.drainEvents());
+    const alpha = sim.status === 'running' ? Math.min(1, this.#accumulator / (1000 / sim.tps)) : 1;
     this.#board.render(alpha, this.#clock);
     this.#effects.update(frameDelta);
-    this.#hud.update(this.#sim);
+    this.#hud.update(sim);
     this.#tray.update();
     this.#drawPreview();
+    if (this.#tutorial !== null && this.#hints !== null) {
+      const hint = this.#tutorial.update(sim);
+      const geo = this.#board.geometry;
+      const focus = this.#focus;
+      const aimedUnder = focus !== null && this.#tray.selected !== null && this.#hints.overlaps(geo.y + focus.row * geo.cell, geo.y + (focus.row + 1) * geo.cell);
+      this.#hints.update(hint, hint === null ? null : this.#hintPoint(hint.target), this.#clock, aimedUnder);
+    }
   }
 
   // ------------------------------------------------------------ setup
@@ -138,6 +179,10 @@ export class GameScene extends Phaser.Scene {
     return { kind: 'night', night };
   }
 
+  #title(): string {
+    return this.#night === null ? 'Endless night' : `Night ${this.#night.id} · ${this.#night.title}`;
+  }
+
   #bindInput(): void {
     this.input.mouse?.disableContextMenu();
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (pointer: Phaser.Input.Pointer) => {
@@ -145,7 +190,7 @@ export class GameScene extends Phaser.Scene {
       this.#focus = this.#board.geometry.cellAt(pointer.x, pointer.y);
     });
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
-      if (this.#paused || this.#overlay !== null) {
+      if (this.#finished) {
         return;
       }
       const cell = this.#board.geometry.cellAt(pointer.x, pointer.y);
@@ -165,12 +210,7 @@ export class GameScene extends Phaser.Scene {
         this.#focus = null;
       }
     });
-
-    const keyboard = this.input.keyboard;
-    if (keyboard === null) {
-      return;
-    }
-    keyboard.on('keydown', (event: KeyboardEvent) => {
+    onKeyDown(this, (event) => {
       if (event.repeat && !event.key.startsWith('Arrow')) {
         return;
       }
@@ -180,23 +220,23 @@ export class GameScene extends Phaser.Scene {
 
   #onKey(event: KeyboardEvent): void {
     const key = event.key;
-    if (key === 'p' || key === 'P') {
-      this.#togglePause();
+    if (isLetter(event, 'p')) {
+      this.#pause();
       return;
     }
-    if (key === 'm' || key === 'M') {
+    if (isLetter(event, 'm')) {
       this.#toggleSound();
       return;
     }
+    if (this.#finished) {
+      return;
+    }
     if (key === 'Escape') {
-      if (this.#paused) {
-        this.#togglePause();
+      if (this.#tray.selected === null) {
+        this.#pause();
       } else {
         this.#select(null);
       }
-      return;
-    }
-    if (this.#paused || this.#overlay !== null) {
       return;
     }
     if (key >= '1' && key <= '9') {
@@ -206,7 +246,7 @@ export class GameScene extends Phaser.Scene {
       }
       return;
     }
-    if (key === 'r' || key === 'R' || key === 'Delete' || key === 'Backspace') {
+    if (isLetter(event, 'r') || key === 'Delete' || key === 'Backspace') {
       this.#select(REMOVE_TOOL);
       return;
     }
@@ -237,6 +277,9 @@ export class GameScene extends Phaser.Scene {
   // ------------------------------------------------------------ actions
 
   #select(id: string | null): void {
+    if (this.#finished) {
+      return;
+    }
     const next = id !== null && this.#tray.selected === id ? null : id;
     if (next !== null && next !== REMOVE_TOOL && this.#sim.isLocked(next)) {
       this.#showToast(PLACE_MESSAGES.locked);
@@ -284,24 +327,18 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: this.#toast, alpha: 0, delay: 1100, duration: 400 });
   }
 
-  #togglePause(): void {
-    if (this.#sim.status !== 'running') {
+  #pause(): void {
+    if (this.#finished || !this.scene.isActive()) {
       return;
     }
-    this.#paused = !this.#paused;
-    if (this.#paused) {
-      this.tweens.pauseAll();
-      this.#overlay = this.#showOverlay('Paused', 'Press P or tap Resume to continue.', [['Resume', () => this.#togglePause()], ['Restart', () => this.scene.restart(this.#data)]]);
-    } else {
-      this.tweens.resumeAll();
-      this.#overlay?.destroy();
-      this.#overlay = null;
-    }
+    const data: PauseSceneData = { game: this.#data, title: this.#title() };
+    this.scene.launch('Pause', data);
+    this.scene.pause();
   }
 
   #toggleSound(): void {
-    this.#muted = !this.#muted;
-    this.#hud.setMuted(this.#muted);
+    const progress = progressStore().update((p) => withMuted(p, !p.muted));
+    this.#hud.setMuted(progress.muted);
   }
 
   // ------------------------------------------------------------ events
@@ -309,45 +346,77 @@ export class GameScene extends Phaser.Scene {
   #handleEvents(events: readonly SimEvent[]): void {
     for (const event of events) {
       this.#effects.handle(event);
-      if (event.type === 'won') {
-        this.#showEnd(true);
-      } else if (event.type === 'lost') {
-        this.#showEnd(false);
+      if (event.type === 'placed') {
+        const id = event.defender.def.id;
+        this.#placed.set(id, (this.#placed.get(id) ?? 0) + 1);
+      } else if (event.type === 'won' || event.type === 'lost') {
+        this.#finish(event.type === 'won');
       }
     }
   }
 
-  #showEnd(won: boolean): void {
+  /** Saves the result straight away, then shows the result card once the last effects have played. */
+  #finish(won: boolean): void {
+    if (this.#finished) {
+      return;
+    }
+    this.#finished = true;
     this.#tray.select(null);
     const sim = this.#sim;
-    const detail = won
-      ? `The books are safe. Pages kept: ${sim.pages} of ${sim.data.balance.pages}.`
-      : `The pests ate the last Page. Pests defeated: ${sim.stats.pestsDefeated}.`;
-    this.#overlay = this.#showOverlay(won ? 'Dawn breaks' : 'The book is lost', detail, [['Play again', () => this.scene.restart(this.#data)]]);
+    const night = this.#night;
+    const store = progressStore();
+    const before = store.value;
+    const endlessNight = GAME_DATA.endless.unlockAfterNight;
+    let unlockedNight: number | null = null;
+    if (night !== null) {
+      const after = store.update((p) => recordNight(p, night.id, won, sim.pages));
+      const next = night.id + 1;
+      if (next <= GAME_DATA.nights.length && !isNightUnlocked(before, next) && isNightUnlocked(after, next)) {
+        unlockedNight = next;
+      }
+    } else {
+      store.update((p) => recordEndless(p, sim.score, sim.waves.waveNumber));
+    }
+    const result: ResultSceneData = {
+      game: this.#data,
+      won,
+      title: this.#title(),
+      pages: sim.pages,
+      totalPages: sim.data.balance.pages,
+      wave: sim.waves.waveNumber,
+      totalWaves: sim.waves.total,
+      score: sim.score,
+      defeated: sim.stats.pestsDefeated,
+      inkEarned: sim.stats.inkEarned,
+      unlockedNight,
+      endlessUnlocked: !isEndlessUnlocked(before, endlessNight) && isEndlessUnlocked(store.value, endlessNight),
+      tip: won ? null : lossTip({ placed: this.#placed, roster: sim.roster, night, data: sim.data }),
+    };
+    this.time.delayedCall(RESULT_DELAY_MS, () => {
+      this.scene.launch('Result', result);
+      this.scene.pause();
+    });
   }
 
-  #showOverlay(title: string, detail: string, buttons: readonly (readonly [string, () => void])[]): Phaser.GameObjects.Container {
-    const container = this.add.container(0, 0).setDepth(DEPTH.overlay);
-    const shade = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, COLORS.night, 0.72).setOrigin(0, 0).setInteractive();
-    const heading = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 90, title, { fontFamily: FONT_SERIF, fontSize: '54px', color: CSS_COLORS.cream, fontStyle: 'bold' })
-      .setOrigin(0.5);
-    const body = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, detail, { fontFamily: FONT_SANS, fontSize: '22px', color: CSS_COLORS.amberLight, align: 'center', wordWrap: { width: 560 } })
-      .setOrigin(0.5);
-    container.add([shade, heading, body]);
-    buttons.forEach(([label, action], index) => {
-      const y = GAME_HEIGHT / 2 + 70 + index * 76;
-      const button = this.add.rectangle(GAME_WIDTH / 2, y, 280, 60, COLORS.ink).setStrokeStyle(3, COLORS.amber).setInteractive({ useHandCursor: true });
-      const text = this.add.text(GAME_WIDTH / 2, y, label, { fontFamily: FONT_SANS, fontSize: '26px', color: CSS_COLORS.paper, fontStyle: 'bold' }).setOrigin(0.5);
-      button.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, (_p: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
-        // Keep the click from also reaching the board underneath.
-        event.stopPropagation();
-        action();
-      });
-      container.add([button, text]);
-    });
-    return container;
+  // ------------------------------------------------------------ hints
+
+  #hintPoint(target: HintTarget | null): HintPoint | null {
+    if (target === null) {
+      return null;
+    }
+    const geo = this.#board.geometry;
+    switch (target.kind) {
+      case 'card': {
+        const card = this.#tray.cardPosition(target.id);
+        return card === null ? null : { x: card.x, y: card.y - 52, pointDown: true };
+      }
+      case 'slot':
+        return { x: geo.colX(target.col), y: geo.y - 2, pointDown: false };
+      case 'pages': {
+        const page = this.#hud.nextPagePosition(this.#sim.pages);
+        return { x: page.x, y: page.y - 16, pointDown: true };
+      }
+    }
   }
 
   // ------------------------------------------------------------ preview
@@ -356,10 +425,10 @@ export class GameScene extends Phaser.Scene {
     const g = this.#preview;
     g.clear();
     this.#ghost.setVisible(false);
-    this.#hint.setVisible(false);
+    this.#refund.setVisible(false);
     const cell = this.#focus;
     const geo = this.#board.geometry;
-    if (cell === null || this.#overlay !== null) {
+    if (cell === null || this.#finished) {
       return;
     }
     const x = geo.x + cell.col * geo.cell;
@@ -372,7 +441,10 @@ export class GameScene extends Phaser.Scene {
       g.strokeRect(x + 2, y + 2, geo.cell - 4, geo.cell - 4);
       if (defender !== null) {
         // Removing refunds half the cost: show how much.
-        this.#hint.setText(`+${this.#sim.refundFor(defender)}`).setPosition(x + geo.cell / 2, y + 4).setVisible(true);
+        this.#refund
+          .setText(`+${this.#sim.refundFor(defender)}`)
+          .setPosition(x + geo.cell / 2, Math.max(HUD_HEIGHT + 24, y + 4))
+          .setVisible(true);
       }
       return;
     }

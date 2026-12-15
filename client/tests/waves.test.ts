@@ -53,6 +53,40 @@ describe('wave schedule', () => {
     expect(upcoming[0]!.pest.id).toBe('silverfish');
   });
 
+  it('announces the first pests of a wave before the wave starts', () => {
+    const sim = nightSim([{ groups: [{ pest: 'bookmite', count: 2, every: 4, col: [2, 5] }] }], { firstWaveDelay: 10 });
+    expect(sim.upcomingSpawns(5)).toEqual([]);
+    runTicks(sim, ticks(7));
+    const upcoming = sim.upcomingSpawns(5);
+    expect(upcoming.map((spawn) => [spawn.col, spawn.inTicks])).toEqual([[2, ticks(3)]]);
+    // Once the wave is under way the rest of it is listed as before.
+    runTicks(sim, ticks(3) + 1);
+    expect(sim.upcomingSpawns(5).map((spawn) => spawn.col)).toEqual([5]);
+  });
+
+  it('plays the same night the same way whether or not anyone looks ahead', () => {
+    const waves = [
+      { groups: [{ pest: 'bookmite' as const, count: 3, every: 1 }] },
+      { groups: [{ pest: 'silverfish' as const, count: 3, every: 1 }] },
+    ];
+    const spawnColumns = (peek: boolean): number[] => {
+      const sim = nightSim(waves, { firstWaveDelay: 2 });
+      const columns: number[] = [];
+      for (let i = 0; i < ticks(60); i++) {
+        if (peek) {
+          sim.upcomingSpawns(10);
+        }
+        sim.step();
+        for (const event of ofType(sim.drainEvents(), 'pestSpawned')) {
+          columns.push(event.pest.col);
+        }
+      }
+      return columns;
+    };
+    expect(spawnColumns(true)).toEqual(spawnColumns(false));
+    expect(spawnColumns(false)).toHaveLength(6);
+  });
+
   it('starts the next wave a breather after the board is clear', () => {
     const sim = nightSim([{ groups: [{ pest: 'bookmite', col: 0 }] }, { groups: [{ pest: 'bookmite', col: 0 }] }]);
     const first = runUntil(sim, 'pestSpawned');

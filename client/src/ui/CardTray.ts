@@ -102,8 +102,11 @@ export class CardTray {
     return this.#cards[index]?.def.id ?? null;
   }
 
-  /** Screen position of a card, for effects. */
+  /** Screen position of the centre of a card (or of the remove tool), for effects and hints. */
   cardPosition(id: string): { x: number; y: number } | null {
+    if (id === REMOVE_TOOL) {
+      return { x: this.#remove.x, y: this.#remove.y };
+    }
     const card = this.#cards.find((entry) => entry.def.id === id);
     return card === undefined ? null : { x: card.container.x, y: card.baseY };
   }

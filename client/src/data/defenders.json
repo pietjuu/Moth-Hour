@@ -6,6 +6,7 @@
     "hp": 100,
     "cooldown": 5,
     "description": "Brews 25 Ink every 10 seconds. Your only steady source of Ink.",
+    "tip": "Build two or three Inkwells early: more Ink now means more defenders later.",
     "produce": { "amount": 25, "interval": 10 }
   },
   {
@@ -15,6 +16,7 @@
     "hp": 100,
     "cooldown": 5,
     "description": "Fires a rubber band up its aisle every 1.5 seconds for 20 damage.",
+    "tip": "Every aisle a pest walks down needs a Slinger, and a busy aisle needs two.",
     "shoot": { "damage": 20, "interval": 1.5, "projectileSpeed": 12 }
   },
   {
@@ -23,7 +25,8 @@
     "cost": 50,
     "hp": 800,
     "cooldown": 20,
-    "description": "Heavy and stubborn. Blocks pests but never attacks."
+    "description": "Heavy and stubborn. Blocks pests but never attacks.",
+    "tip": "Put a Bookend in front of your Slingers: pests stop to chew it while the bands fly."
   },
   {
     "id": "lamp",
@@ -32,6 +35,7 @@
     "hp": 100,
     "cooldown": 10,
     "description": "Lights every cell within 2. Pests in the dark take half damage.",
+    "tip": "Pests in the dark take half damage. A Desk Lamp near the front doubles your damage there.",
     "light": { "radius": 2 }
   },
   {
@@ -41,6 +45,7 @@
     "hp": 200,
     "cooldown": 15,
     "description": "Staples the cell directly above it for 60 damage per second.",
+    "tip": "Staplers bite hard but only reach the cell right above. Pair one with a Bookend in front.",
     "melee": { "damage": 30, "interval": 0.5 }
   },
   {
@@ -50,6 +55,7 @@
     "hp": 100,
     "cooldown": 15,
     "description": "Every 8 seconds blows pests within 3 cells back one cell. No damage.",
+    "tip": "Paper Fans push pests back toward the shelves. Place one where pests bunch up at your blockers.",
     "gust": { "interval": 8, "radius": 3, "push": 1 }
   }
 ]

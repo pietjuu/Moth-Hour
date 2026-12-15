@@ -146,6 +146,13 @@ export class WaveDirector {
   readonly #data: GameData;
   readonly #rng: Rng;
   #current: ResolvedWave | null = null;
+  /**
+   * The wave after the current one, resolved ahead of time so its first
+   * spawns can be announced before it starts. Waves are the only users of
+   * the random generator and are always resolved in order, so resolving one
+   * early does not change any run.
+   */
+  #next: ResolvedWave | null = null;
   #number = 0;
   #spawnIndex = 0;
   #startTick = 0;
@@ -160,6 +167,7 @@ export class WaveDirector {
     const none = plan.total === 0;
     this.#nextWaveTick = none ? null : Math.round(plan.firstWaveDelay * data.balance.ticksPerSecond);
     this.#lastWaveStarted = none;
+    this.#next = this.#resolve(1);
   }
 
   /** Number of the wave that started last (0 before the first). */
@@ -204,23 +212,18 @@ export class WaveDirector {
     return true;
   }
 
-  /** Spawns of the current wave due within `withinTicks` of `tick`, soonest first. */
+  /**
+   * Spawns due within `withinTicks` of `tick`, soonest first: the rest of the
+   * current wave, then the start of the next one if it is scheduled by then.
+   */
   upcoming(tick: number, withinTicks: number): UpcomingSpawn[] {
-    const wave = this.#current;
     const result: UpcomingSpawn[] = [];
-    if (wave === null) {
-      return result;
+    const wave = this.#current;
+    if (wave !== null) {
+      collect(result, wave.spawns, this.#spawnIndex, this.#startTick - tick, withinTicks);
     }
-    for (let i = this.#spawnIndex; i < wave.spawns.length; i++) {
-      const spawn = wave.spawns[i];
-      if (spawn === undefined) {
-        break;
-      }
-      const inTicks = this.#startTick + spawn.tick - tick;
-      if (inTicks > withinTicks) {
-        break;
-      }
-      result.push({ pest: spawn.pest, col: spawn.col, inTicks: Math.max(0, inTicks) });
+    if (this.#next !== null && this.#nextWaveTick !== null) {
+      collect(result, this.#next.spawns, 0, this.#nextWaveTick - tick, withinTicks);
     }
     return result;
   }
@@ -261,20 +264,46 @@ export class WaveDirector {
   }
 
   #startNextWave(tick: number, listener: WaveListener): void {
-    const number = this.#number + 1;
-    const total = this.#plan.total;
+    // #next always holds wave #number + 1, or null when the plan has no more.
+    const wave = this.#next;
     this.#nextWaveTick = null;
-    if (total !== null && number > total) {
+    if (wave === null) {
       this.#lastWaveStarted = true;
       return;
     }
-    const wave = resolveWave(this.#plan.build(number, this.#rng), number, this.#plan, this.#data, this.#rng);
+    const number = wave.number;
+    const total = this.#plan.total;
     this.#current = wave;
+    this.#next = this.#resolve(number + 1);
     this.#number = number;
     this.#spawnIndex = 0;
     this.#startTick = tick;
     this.#breatherScheduled = false;
     this.#lastWaveStarted = total !== null && number >= total;
     listener.waveStarted(wave);
+  }
+
+  /** Builds wave `number`, or returns null when the plan has no such wave. */
+  #resolve(number: number): ResolvedWave | null {
+    const total = this.#plan.total;
+    if (total !== null && number > total) {
+      return null;
+    }
+    return resolveWave(this.#plan.build(number, this.#rng), number, this.#plan, this.#data, this.#rng);
+  }
+}
+
+/** Adds `spawns` from `from` on that fall within the window; `offset` is the wave's start tick minus now. */
+function collect(result: UpcomingSpawn[], spawns: readonly ResolvedSpawn[], from: number, offset: number, withinTicks: number): void {
+  for (let i = from; i < spawns.length; i++) {
+    const spawn = spawns[i];
+    if (spawn === undefined) {
+      break;
+    }
+    const inTicks = offset + spawn.tick;
+    if (inTicks > withinTicks) {
+      break;
+    }
+    result.push({ pest: spawn.pest, col: spawn.col, inTicks: Math.max(0, inTicks) });
   }
 }
