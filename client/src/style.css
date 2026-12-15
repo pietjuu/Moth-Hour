@@ -15,6 +15,11 @@ body {
 }
 
 #game {
+  /* Phaser centres the canvas with margins and gives its DOM layer (the name box) the same
+     margins. Without these two rules the canvas margin would collapse into #game and the
+     DOM layer would end up offset by it twice. */
+  position: relative;
+  overflow: hidden;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
@@ -22,6 +27,38 @@ body {
 
 #game canvas {
   display: block;
+}
+
+.name-input {
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 2px solid #22305a;
+  border-radius: 12px;
+  background: #f3e6c8;
+  color: #0b1226;
+  font: bold 24px 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  outline: none;
+  /* The page turns text selection and touch gestures off for the game; a text box needs them. */
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+}
+
+.name-input::placeholder {
+  color: #7a6a52;
+}
+
+.name-input:focus,
+.name-input.is-focused {
+  border-color: #ffb54d;
+  box-shadow: 0 0 0 3px rgba(255, 181, 77, 0.35);
+}
+
+/* Phaser sets the element's opacity itself, so a disabled box is shown with colours instead. */
+.name-input:disabled {
+  border-color: #22305a;
+  background: #b9ad8e;
+  color: #4a4234;
 }
 
 noscript {

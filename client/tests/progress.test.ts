@@ -87,6 +87,8 @@ describe('progress rules', () => {
     expect(cleanName('a\u0000b\u0007c')).toBe('abc');
     expect(cleanName('x'.repeat(40))).toHaveLength(16);
     expect(cleanName('🦋'.repeat(20))).toBe('🦋'.repeat(16));
+    expect(cleanName('Moth \t\n  Fan')).toBe('Moth Fan');
+    expect(cleanName('Evil\u202Eeman\u200B')).toBe('Evileman');
     expect(withPlayerName(defaultProgress(), ' Moth Fan ').playerName).toBe('Moth Fan');
   });
 });

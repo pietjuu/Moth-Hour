@@ -93,6 +93,7 @@ export class GameScene extends Phaser.Scene {
       onPause: () => this.#pause(),
       onToggleSound: () => this.#toggleSound(),
       muted: progress.muted,
+      showScore: mode.kind === 'endless',
     });
     this.#tray = new CardTray(this, sim, (id) => this.#select(id));
     this.#effects = new Effects(this, this.#board, this.#hud, sim, { showPoints: mode.kind === 'endless' });
@@ -390,7 +391,9 @@ export class GameScene extends Phaser.Scene {
       inkEarned: sim.stats.inkEarned,
       unlockedNight,
       endlessUnlocked: !isEndlessUnlocked(before, endlessNight) && isEndlessUnlocked(store.value, endlessNight),
-      tip: won ? null : lossTip({ placed: this.#placed, roster: sim.roster, night, data: sim.data }),
+      // Endless runs always end in a loss; the advice is for nights.
+      tip: won || night === null ? null : lossTip({ placed: this.#placed, roster: sim.roster, night, data: sim.data }),
+      newBest: night === null && sim.score > before.endless.bestScore,
     };
     this.time.delayedCall(RESULT_DELAY_MS, () => {
       this.scene.launch('Result', result);

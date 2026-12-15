@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import './style.css';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { LeaderboardScene } from './scenes/LeaderboardScene';
 import { NightSelectScene } from './scenes/NightSelectScene';
 import { PauseScene } from './scenes/PauseScene';
 import { ResultScene } from './scenes/ResultScene';
@@ -23,7 +24,11 @@ const game = new Phaser.Game({
     antialias: true,
     powerPreference: 'high-performance',
   },
-  scene: [BootScene, TitleScene, NightSelectScene, GameScene, PauseScene, ResultScene],
+  // The leaderboard name box is a real <input>, positioned and scaled with the canvas.
+  dom: {
+    createContainer: true,
+  },
+  scene: [BootScene, TitleScene, NightSelectScene, GameScene, PauseScene, ResultScene, LeaderboardScene],
 });
 
 // The dev server exposes the game for poking at it from the browser console;

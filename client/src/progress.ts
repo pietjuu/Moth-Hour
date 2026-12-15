@@ -56,12 +56,14 @@ function count(value: unknown, max: number, fallback = 0): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max ? value : fallback;
 }
 
-/** Trims and shortens a leaderboard name; control characters are dropped. */
+// Control characters, zero-width spaces, direction overrides and byte order marks
+// (the same set the API strips). Joiners stay, so emoji sequences survive.
+const INVISIBLE = /[\p{Cc}\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/gu;
+
+/** Cleans a leaderboard name the way the API does, then shortens it to the allowed length. */
 export function cleanName(name: string): string {
-  return Array.from(name.replace(/\p{Cc}/gu, '').trim())
-    .slice(0, MAX_NAME_LENGTH)
-    .join('')
-    .trim();
+  const clean = name.normalize('NFC').replace(INVISIBLE, '').replace(/\s+/gu, ' ').trim();
+  return Array.from(clean).slice(0, MAX_NAME_LENGTH).join('').trim();
 }
 
 /** Turns whatever was stored into valid progress, keeping every field that makes sense. */

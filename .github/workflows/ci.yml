@@ -38,6 +38,11 @@ jobs:
         run: docker compose up --build --detach --wait --wait-timeout 300
 
       - name: Smoke test
+        # The stack is thrown away afterwards, so the test may also write scores
+        # and stop the API to check that the game copes.
+        env:
+          SMOKE_WRITE: "1"
+          SMOKE_OFFLINE: "1"
         run: ./scripts/smoke-test.sh
 
       - name: Image sizes and memory use

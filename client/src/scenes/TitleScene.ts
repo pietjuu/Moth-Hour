@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { formatScore } from '../format';
 import { isApiHealthy } from '../net/api';
 import { isEndlessUnlocked, progressStore, withMuted } from '../progress';
 import { GAME_DATA } from '../sim/data';
@@ -46,10 +47,10 @@ export class TitleScene extends Phaser.Scene {
     const unlockNight = GAME_DATA.endless.unlockAfterNight;
     const endlessOpen = isEndlessUnlocked(progress, unlockNight);
 
-    const play = new Button(this, { x: GAME_WIDTH / 2, y: 676, width: 340, height: 68, label: 'Play', fontSize: 30, onClick: () => this.scene.start('NightSelect') });
+    const play = new Button(this, { x: GAME_WIDTH / 2, y: 650, width: 340, height: 68, label: 'Play', fontSize: 30, onClick: () => this.scene.start('NightSelect') });
     const endless = new Button(this, {
       x: GAME_WIDTH / 2,
-      y: 760,
+      y: 730,
       width: 340,
       height: 60,
       label: endlessOpen ? 'Endless night' : `Endless: win night ${unlockNight}`,
@@ -61,11 +62,21 @@ export class TitleScene extends Phaser.Scene {
         this.scene.start('Game', data);
       },
     });
-    new MenuNav(this, [play, endless]);
+    const leaderboard = new Button(this, {
+      x: GAME_WIDTH / 2,
+      y: 802,
+      width: 340,
+      height: 54,
+      label: 'Leaderboard',
+      tone: 'secondary',
+      fontSize: 22,
+      onClick: () => this.scene.start('Leaderboard'),
+    });
+    new MenuNav(this, [play, endless, leaderboard]);
 
     if (endlessOpen && progress.endless.runs > 0) {
       this.add
-        .text(GAME_WIDTH / 2, 802, `Best endless run: ${progress.endless.bestScore} points, wave ${progress.endless.bestWave}`, {
+        .text(GAME_WIDTH / 2, 846, `Best endless run: ${formatScore(progress.endless.bestScore)} points, wave ${progress.endless.bestWave}`, {
           fontFamily: FONT_SANS,
           fontSize: '16px',
           color: CSS_COLORS.muted,

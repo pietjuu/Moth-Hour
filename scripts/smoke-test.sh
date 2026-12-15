@@ -2,6 +2,11 @@
 # Smoke test for a running production stack:
 #   docker compose up --build --detach --wait
 #   ./scripts/smoke-test.sh            # or: ./scripts/smoke-test.sh http://raspberrypi.local:8080
+#
+# By default it only reads, so it is safe on a stack with a real leaderboard.
+# CI sets these to test more on a throwaway stack:
+#   SMOKE_WRITE=1    post a score and check it survives an API restart
+#   SMOKE_OFFLINE=1  stop the API and check the game still loads, then start it again
 set -eu
 
 BASE_URL="${1:-http://localhost:${MOTH_HOUR_PORT:-8080}}"
@@ -41,6 +46,19 @@ pass "unknown paths fall back to the game"
 curl -fsS "$BASE_URL/api/health" | grep -q '"status":"ok"' || fail "GET /api/health through nginx"
 pass "API is healthy through the /api proxy"
 
+curl -fsS "$BASE_URL/api/scores" | grep -q '"scores":\[' || fail "GET /api/scores"
+pass "the leaderboard can be read"
+
+post_score() {
+  curl -sS -o "$TMP_DIR/post.json" -w '%{http_code}' -H 'Content-Type: application/json' -d "$1" "$BASE_URL/api/scores"
+}
+
+status="$(post_score '{"name":"","score":10,"wave":1}')"
+[ "$status" = "400" ] || fail "an empty name was not rejected (HTTP $status)"
+status="$(post_score '{"name":"Smoke","score":"lots","wave":1}')"
+[ "$status" = "400" ] || fail "a score that is not a number was not rejected (HTTP $status)"
+pass "invalid scores are rejected"
+
 # --- container settings -----------------------------------------------------
 if command -v docker >/dev/null 2>&1; then
   api_id="$($COMPOSE ps -q api)"
@@ -61,6 +79,35 @@ if command -v docker >/dev/null 2>&1; then
     [ "$health" = "healthy" ] || fail "container $id is $health"
   done
   pass "both containers report healthy"
+
+  wait_healthy() {
+    tries=0
+    until [ "$(docker inspect --format '{{.State.Health.Status}}' "$1")" = "healthy" ]; do
+      tries=$((tries + 1))
+      [ "$tries" -le 60 ] || fail "container $1 did not become healthy again"
+      sleep 1
+    done
+  }
+
+  if [ "${SMOKE_WRITE:-0}" = "1" ]; then
+    status="$(post_score '{"name":"Smoke test","score":1234,"wave":7}')"
+    [ "$status" = "201" ] || fail "posting a valid score failed (HTTP $status)"
+    grep -q '"name":"Smoke test"' "$TMP_DIR/post.json" || fail "the saved score was not echoed back"
+    $COMPOSE restart api >/dev/null
+    wait_healthy "$api_id"
+    curl -fsS "$BASE_URL/api/scores" | grep -q '"name":"Smoke test"' || fail "the score was lost when the API restarted"
+    pass "scores are saved and survive an API restart"
+  fi
+
+  if [ "${SMOKE_OFFLINE:-0}" = "1" ]; then
+    $COMPOSE stop api >/dev/null
+    curl -fsS "$BASE_URL/" | grep -q '<title>Moth Hour</title>' || fail "the game is not served while the API is down"
+    curl -fsS "$BASE_URL/api/health" | grep -q '"status":"unavailable"' || fail "/api/health does not report the API as unavailable"
+    $COMPOSE start api >/dev/null
+    wait_healthy "$api_id"
+    curl -fsS "$BASE_URL/api/health" | grep -q '"status":"ok"' || fail "the API did not come back"
+    pass "the game still loads while the API is down, and the API comes back"
+  fi
 fi
 
 echo "All smoke tests passed for $BASE_URL"

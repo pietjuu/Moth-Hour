@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { formatScore } from '../format';
 import type { Simulation } from '../sim/simulation';
 import type { Pest } from '../sim/types';
 import { DEPTH } from './BoardView';
@@ -13,9 +14,14 @@ export interface HudOptions {
   readonly onPause: () => void;
   readonly onToggleSound: () => void;
   readonly muted: boolean;
+  /** Show the running score (endless mode). */
+  readonly showScore?: boolean;
 }
 
 const BOSS_BAR_WIDTH = 220;
+/** Centre of the endless score, between the Ink counter and the wave title. */
+const SCORE_X = 204;
+
 
 export class Hud {
   readonly inkIcon: Phaser.GameObjects.Image;
@@ -28,7 +34,9 @@ export class Hud {
   readonly #next: Phaser.GameObjects.Text;
   readonly #sound: Phaser.GameObjects.Image;
   readonly #pages: Phaser.GameObjects.Image[] = [];
+  readonly #score: Phaser.GameObjects.Text | null = null;
   #shownInk = -1;
+  #shownScore = -1;
   #shownWave = '';
   #shownNext = '';
   #shownPages = -1;
@@ -63,6 +71,18 @@ export class Hud {
       .text(GAME_WIDTH / 2 + 150, 41, '', { fontFamily: FONT_SANS, fontSize: '15px', color: CSS_COLORS.amberLight })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
+
+    if (options.showScore === true) {
+      scene.add
+        .text(SCORE_X, 15, 'SCORE', { fontFamily: FONT_SANS, fontSize: '12px', color: CSS_COLORS.muted, fontStyle: 'bold' })
+        .setOrigin(0.5)
+        .setLetterSpacing(2)
+        .setDepth(DEPTH.hud);
+      this.#score = scene.add
+        .text(SCORE_X, 39, '0', { fontFamily: FONT_SANS, fontSize: '24px', color: CSS_COLORS.amberLight, fontStyle: 'bold' })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.hud);
+    }
 
     this.#sound = scene.add
       .image(GAME_WIDTH - 86, HUD_HEIGHT / 2, options.muted ? 'icon-sound-off' : 'icon-sound-on')
@@ -121,6 +141,10 @@ export class Hud {
     if (sim.ink !== this.#shownInk) {
       this.#shownInk = sim.ink;
       this.#ink.setText(String(sim.ink));
+    }
+    if (this.#score !== null && sim.score !== this.#shownScore) {
+      this.#shownScore = sim.score;
+      this.#score.setText(formatScore(sim.score));
     }
     const waves = sim.waves;
     const total = waves.total;
