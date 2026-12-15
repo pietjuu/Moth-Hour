@@ -1,8 +1,11 @@
 import * as Phaser from 'phaser';
-import { isApiHealthy } from '../net/api';
-import { COLORS, CSS_COLORS, FONT_SANS, FONT_SERIF, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
+import { GAME_DATA } from '../sim/data';
+import { buildArt } from '../ui/art';
+import { BoardGeometry, COLORS, CSS_COLORS, FONT_SANS, FONT_SERIF, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
+import { addSvgTextures } from '../ui/textures';
+import type { GameSceneData } from './GameScene';
 
-/** First scene: draws the title card and checks whether the leaderboard API answers. */
+/** First scene: shows the title card while the code-drawn art is turned into textures. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -37,16 +40,28 @@ export class BootScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const status = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT - 80, 'Checking the leaderboard…', {
+      .text(GAME_WIDTH / 2, GAME_HEIGHT - 80, 'Lighting the lamps…', {
         fontFamily: FONT_SANS,
         fontSize: '22px',
         color: CSS_COLORS.muted,
       })
       .setOrigin(0.5);
 
-    void isApiHealthy().then((healthy) => {
-      status.setText(healthy ? 'Leaderboard online' : 'Leaderboard offline: the game still works');
-      status.setColor(healthy ? CSS_COLORS.good : CSS_COLORS.danger);
-    });
+    const { cols, rows } = GAME_DATA.balance.board;
+    const art = buildArt(
+      new BoardGeometry(cols, rows).cell,
+      GAME_DATA.defenders.map((def) => def.id),
+      GAME_DATA.pests.map((def) => def.id),
+    );
+    addSvgTextures(this.textures, art).then(
+      () => {
+        const first: GameSceneData = { mode: 'night', night: 1 };
+        this.scene.start('Game', first);
+      },
+      (error: unknown) => {
+        status.setText(error instanceof Error ? error.message : 'The art could not be drawn.');
+        status.setColor(CSS_COLORS.danger);
+      },
+    );
   }
 }

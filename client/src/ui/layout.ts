@@ -37,3 +37,63 @@ export const CSS_COLORS = {
 
 export const FONT_SERIF = "Georgia, 'Times New Roman', serif";
 export const FONT_SANS = "'Trebuchet MS', 'Segoe UI', system-ui, sans-serif";
+
+/** Vertical bands of the game screen, top to bottom. */
+export const HUD_HEIGHT = 64;
+export const BOARD_TOP = 100;
+/** Room for the board: it is sized to fit 6 x 8 cells of 88 px. */
+const BOARD_MAX_WIDTH = 560;
+const BOARD_MAX_HEIGHT = 704;
+export const DESK_HEIGHT = 44;
+export const TRAY_TOP = BOARD_TOP + BOARD_MAX_HEIGHT + DESK_HEIGHT;
+export const TRAY_HEIGHT = GAME_HEIGHT - TRAY_TOP;
+
+export interface CellRef {
+  readonly col: number;
+  readonly row: number;
+}
+
+/** Converts between board coordinates (columns, row coordinates) and screen pixels. */
+export class BoardGeometry {
+  readonly cols: number;
+  readonly rows: number;
+  readonly cell: number;
+  readonly width: number;
+  readonly height: number;
+  readonly x: number;
+  readonly y: number;
+
+  constructor(cols: number, rows: number) {
+    this.cols = cols;
+    this.rows = rows;
+    this.cell = Math.floor(Math.min(BOARD_MAX_WIDTH / cols, BOARD_MAX_HEIGHT / rows));
+    this.width = this.cell * cols;
+    this.height = this.cell * rows;
+    this.x = Math.round((GAME_WIDTH - this.width) / 2);
+    this.y = BOARD_TOP + Math.round((BOARD_MAX_HEIGHT - this.height) / 2);
+  }
+
+  /** Screen x of the centre of a column (fractional columns allowed). */
+  colX(col: number): number {
+    return this.x + (col + 0.5) * this.cell;
+  }
+
+  /** Screen y of a row coordinate (a pest's y, or row + 0.5 for a cell centre). */
+  rowY(y: number): number {
+    return this.y + y * this.cell;
+  }
+
+  /** The cell under a screen point, or null outside the board. */
+  cellAt(px: number, py: number): CellRef | null {
+    const col = Math.floor((px - this.x) / this.cell);
+    const row = Math.floor((py - this.y) / this.cell);
+    if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) {
+      return null;
+    }
+    return { col, row };
+  }
+
+  get bottom(): number {
+    return this.y + this.height;
+  }
+}

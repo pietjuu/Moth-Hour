@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import './style.css';
 import { BootScene } from './scenes/BootScene';
+import { GameScene } from './scenes/GameScene';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './ui/layout';
 
 const game = new Phaser.Game({
@@ -18,7 +19,7 @@ const game = new Phaser.Game({
     antialias: true,
     powerPreference: 'high-performance',
   },
-  scene: [BootScene],
+  scene: [BootScene, GameScene],
 });
 
 export default game;
