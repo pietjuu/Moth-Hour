@@ -6,6 +6,7 @@ import type { PlaceResult, SimEvent } from '../sim/types';
 import { spriteKey } from '../ui/art';
 import { BoardView, DEPTH } from '../ui/BoardView';
 import { CardTray, REMOVE_TOOL } from '../ui/CardTray';
+import { Effects } from '../ui/Effects';
 import { Hud } from '../ui/Hud';
 import { COLORS, CSS_COLORS, FONT_SANS, FONT_SERIF, GAME_HEIGHT, GAME_WIDTH, TRAY_TOP, type CellRef } from '../ui/layout';
 
@@ -32,8 +33,12 @@ export class GameScene extends Phaser.Scene {
   #preview!: Phaser.GameObjects.Graphics;
   #ghost!: Phaser.GameObjects.Image;
   #toast!: Phaser.GameObjects.Text;
+  #hint!: Phaser.GameObjects.Text;
+  #effects!: Effects;
   #overlay: Phaser.GameObjects.Container | null = null;
   #accumulator = 0;
+  /** Game time in ms: it stops while paused, so animations freeze with the simulation. */
+  #clock = 0;
   #paused = false;
   #muted = false;
   /** Cell under the pointer or the keyboard cursor. */
@@ -45,9 +50,15 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
+  /** The running simulation (read by the dev console hook and the benchmark readout). */
+  get simulation(): Simulation {
+    return this.#sim;
+  }
+
   init(data: GameSceneData): void {
     this.#data = data.mode === 'night' || data.mode === 'endless' ? data : { mode: 'night', night: 1 };
     this.#accumulator = 0;
+    this.#clock = 0;
     this.#paused = false;
     this.#overlay = null;
     this.#focus = null;
@@ -69,6 +80,12 @@ export class GameScene extends Phaser.Scene {
       muted: this.#muted,
     });
     this.#tray = new CardTray(this, sim, (id) => this.#select(id));
+    this.#effects = new Effects(this, this.#board, this.#hud, sim, { showPoints: mode.kind === 'endless' });
+    this.#hint = this.add
+      .text(0, 0, '', { fontFamily: FONT_SANS, fontSize: '20px', color: CSS_COLORS.amberLight, fontStyle: 'bold', stroke: '#060a16', strokeThickness: 4 })
+      .setOrigin(0.5, 1)
+      .setDepth(DEPTH.effects + 4)
+      .setVisible(false);
     this.#toast = this.add
       .text(GAME_WIDTH / 2, TRAY_TOP - 70, '', { fontFamily: FONT_SANS, fontSize: '22px', color: CSS_COLORS.paper, backgroundColor: '#0b1226cc', padding: { x: 14, y: 8 } })
       .setOrigin(0.5)
@@ -81,9 +98,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
+    const frameDelta = this.#paused ? 0 : Math.min(delta, 250);
+    this.#clock += frameDelta;
     if (!this.#paused && this.#sim.status === 'running') {
       const step = 1000 / this.#sim.tps;
-      this.#accumulator += Math.min(delta, 250);
+      this.#accumulator += frameDelta;
       let ticks = 0;
       while (this.#accumulator >= step && ticks < MAX_TICKS_PER_FRAME) {
         this.#sim.step();
@@ -99,7 +118,8 @@ export class GameScene extends Phaser.Scene {
       }
     }
     const alpha = this.#paused || this.#sim.status !== 'running' ? 1 : Math.min(1, this.#accumulator / (1000 / this.#sim.tps));
-    this.#board.render(alpha, this.time.now);
+    this.#board.render(alpha, this.#clock);
+    this.#effects.update(frameDelta);
     this.#hud.update(this.#sim);
     this.#tray.update();
     this.#drawPreview();
@@ -270,8 +290,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.#paused = !this.#paused;
     if (this.#paused) {
+      this.tweens.pauseAll();
       this.#overlay = this.#showOverlay('Paused', 'Press P or tap Resume to continue.', [['Resume', () => this.#togglePause()], ['Restart', () => this.scene.restart(this.#data)]]);
     } else {
+      this.tweens.resumeAll();
       this.#overlay?.destroy();
       this.#overlay = null;
     }
@@ -286,6 +308,7 @@ export class GameScene extends Phaser.Scene {
 
   #handleEvents(events: readonly SimEvent[]): void {
     for (const event of events) {
+      this.#effects.handle(event);
       if (event.type === 'won') {
         this.#showEnd(true);
       } else if (event.type === 'lost') {
@@ -333,6 +356,7 @@ export class GameScene extends Phaser.Scene {
     const g = this.#preview;
     g.clear();
     this.#ghost.setVisible(false);
+    this.#hint.setVisible(false);
     const cell = this.#focus;
     const geo = this.#board.geometry;
     if (cell === null || this.#overlay !== null) {
@@ -346,6 +370,10 @@ export class GameScene extends Phaser.Scene {
       const defender = this.#sim.defenderAt(cell.col, cell.row);
       g.lineStyle(4, defender === null ? COLORS.navyLight : COLORS.danger, 0.9);
       g.strokeRect(x + 2, y + 2, geo.cell - 4, geo.cell - 4);
+      if (defender !== null) {
+        // Removing refunds half the cost: show how much.
+        this.#hint.setText(`+${this.#sim.refundFor(defender)}`).setPosition(x + geo.cell / 2, y + 4).setVisible(true);
+      }
       return;
     }
     if (selected === null) {

@@ -22,4 +22,10 @@ const game = new Phaser.Game({
   scene: [BootScene, GameScene],
 });
 
+// The dev server exposes the game for poking at it from the browser console;
+// production builds leave this out.
+if (import.meta.env.DEV) {
+  (window as unknown as { mothHour: Phaser.Game }).mothHour = game;
+}
+
 export default game;

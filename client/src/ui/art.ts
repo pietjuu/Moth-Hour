@@ -213,6 +213,18 @@ const PUFF = `
 <stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
 <circle cx="50" cy="50" r="50" fill="url(#p)"/>`;
 
+/** A four-pointed glint; white, so effects can tint it. */
+const SPARK = `<path d="M12 0 L14.6 9.4 L24 12 L14.6 14.6 L12 24 L9.4 14.6 L0 12 L9.4 9.4 Z" fill="#ffffff"/>`;
+
+/** A gust of air: a soft white stroke that fades toward its tail. */
+const STREAK = `
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+<stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
+<rect x="1" y="0" width="6" height="48" rx="3" fill="url(#s)"/>`;
+
+/** A torn scrap of paper. */
+const SCRAP = `<path d="M1 3 L12 1 L15 9 L9 13 L2 11 Z" fill="#f3e6c8" stroke="#b9a479" stroke-width="1"/>`;
+
 /** The key of the texture for a defender or pest id. */
 export const spriteKey = (id: string): string => `sprite-${id}`;
 export const LAMP_OFF_KEY = 'sprite-lamp-off';
@@ -293,5 +305,8 @@ export function buildArt(cell: number, defenderIds: readonly string[], pestIds: 
   small('icon-lock', LOCK, 30, 30, 40, 44);
   small('glow', GLOW, 256, 256, 100, 100);
   small('puff', PUFF, 64, 64, 100, 100);
+  small('spark', SPARK, 24, 24, 24, 24);
+  small('streak', STREAK, 8, 48, 8, 48);
+  small('scrap', SCRAP, 16, 14, 16, 14);
   return pieces;
 }

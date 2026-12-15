@@ -1,11 +1,12 @@
 import * as Phaser from 'phaser';
 import type { Simulation } from '../sim/simulation';
+import type { Pest } from '../sim/types';
 import { DEPTH } from './BoardView';
 import { COLORS, CSS_COLORS, DESK_HEIGHT, FONT_SANS, FONT_SERIF, GAME_WIDTH, HUD_HEIGHT, type BoardGeometry } from './layout';
 
 /*
- * The top bar (Ink, wave progress, pause and sound buttons) and the Pages
- * left on the reading desk.
+ * The top bar (Ink, wave progress, a boss health bar, pause and sound
+ * buttons) and the Pages left on the reading desk.
  */
 export interface HudOptions {
   readonly title: string;
@@ -14,9 +15,15 @@ export interface HudOptions {
   readonly muted: boolean;
 }
 
+const BOSS_BAR_WIDTH = 220;
+
 export class Hud {
   readonly inkIcon: Phaser.GameObjects.Image;
+  readonly #scene: Phaser.Scene;
   readonly #ink: Phaser.GameObjects.Text;
+  readonly #title: Phaser.GameObjects.Text;
+  readonly #titleText: string;
+  readonly #bossBar: Phaser.GameObjects.Graphics;
   readonly #wave: Phaser.GameObjects.Text;
   readonly #next: Phaser.GameObjects.Text;
   readonly #sound: Phaser.GameObjects.Image;
@@ -25,8 +32,12 @@ export class Hud {
   #shownWave = '';
   #shownNext = '';
   #shownPages = -1;
+  #shownBoss: Pest | null = null;
+  #shownBossHp = -1;
 
   constructor(scene: Phaser.Scene, sim: Simulation, geometry: BoardGeometry, options: HudOptions) {
+    this.#scene = scene;
+    this.#titleText = options.title;
     const bar = scene.add.graphics().setDepth(DEPTH.hud);
     bar.fillStyle(COLORS.navy, 1);
     bar.fillRect(0, 0, GAME_WIDTH, HUD_HEIGHT);
@@ -39,16 +50,17 @@ export class Hud {
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
-    scene.add
-      .text(GAME_WIDTH / 2, 16, options.title, { fontFamily: FONT_SERIF, fontSize: '16px', color: CSS_COLORS.muted, fontStyle: 'italic' })
+    this.#title = scene.add
+      .text(GAME_WIDTH / 2, 14, options.title, { fontFamily: FONT_SERIF, fontSize: '16px', color: CSS_COLORS.muted, fontStyle: 'italic' })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
+    this.#bossBar = scene.add.graphics().setDepth(DEPTH.hud);
     this.#wave = scene.add
-      .text(GAME_WIDTH / 2, 38, '', { fontFamily: FONT_SANS, fontSize: '22px', color: CSS_COLORS.cream, fontStyle: 'bold' })
+      .text(GAME_WIDTH / 2, 41, '', { fontFamily: FONT_SANS, fontSize: '22px', color: CSS_COLORS.cream, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
     this.#next = scene.add
-      .text(GAME_WIDTH / 2 + 150, 38, '', { fontFamily: FONT_SANS, fontSize: '15px', color: CSS_COLORS.amberLight })
+      .text(GAME_WIDTH / 2 + 150, 41, '', { fontFamily: FONT_SANS, fontSize: '15px', color: CSS_COLORS.amberLight })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
@@ -77,6 +89,22 @@ export class Hud {
     for (let i = 0; i < total; i++) {
       this.#pages.push(scene.add.image(startX + i * spacing, deskMid, 'icon-page').setDepth(DEPTH.hud));
     }
+  }
+
+  /** A quick pulse of the Ink counter: amber when Ink comes in, red when a leech takes it. */
+  flashInk(gain: boolean): void {
+    const ink = this.#ink;
+    this.#scene.tweens.killTweensOf(ink);
+    ink.setColor(gain ? CSS_COLORS.amberLight : CSS_COLORS.danger).setScale(gain ? 1.15 : 0.9);
+    this.#scene.tweens.add({
+      targets: ink,
+      scale: 1,
+      duration: 280,
+      ease: 'Quad.Out',
+      onComplete: () => {
+        ink.setColor(CSS_COLORS.paper);
+      },
+    });
   }
 
   setMuted(muted: boolean): void {
@@ -114,9 +142,42 @@ export class Hud {
       this.#shownNext = next;
       this.#next.setText(next);
     }
+    this.#updateBoss(sim);
     if (sim.pages !== this.#shownPages) {
       this.#shownPages = sim.pages;
       this.#pages.forEach((page, i) => page.setTexture(i < sim.pages ? 'icon-page' : 'icon-page-lost'));
     }
+  }
+
+  /** While a boss is on the board its name and health replace the night's title. */
+  #updateBoss(sim: Simulation): void {
+    let boss: Pest | null = null;
+    for (const pest of sim.pests) {
+      if (pest.def.boss === true && !pest.gone) {
+        boss = pest;
+        break;
+      }
+    }
+    if (boss !== this.#shownBoss) {
+      this.#shownBoss = boss;
+      this.#shownBossHp = -1;
+      if (boss === null) {
+        this.#title.setText(this.#titleText).setColor(CSS_COLORS.muted).setFontStyle('italic');
+        this.#bossBar.clear();
+      } else {
+        this.#title.setText(boss.def.name).setColor(CSS_COLORS.danger).setFontStyle('bold');
+      }
+    }
+    if (boss === null || boss.hp === this.#shownBossHp) {
+      return;
+    }
+    this.#shownBossHp = boss.hp;
+    const g = this.#bossBar;
+    const x = GAME_WIDTH / 2 - BOSS_BAR_WIDTH / 2;
+    g.clear();
+    g.fillStyle(0x02040b, 0.9);
+    g.fillRoundedRect(x - 2, 23, BOSS_BAR_WIDTH + 4, 8, 3);
+    g.fillStyle(COLORS.danger, 1);
+    g.fillRoundedRect(x, 24, Math.max(0, BOSS_BAR_WIDTH * Math.min(1, boss.hp / boss.maxHp)), 6, 2);
   }
 }
