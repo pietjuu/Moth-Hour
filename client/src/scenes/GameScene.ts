@@ -1,5 +1,8 @@
 import * as Phaser from 'phaser';
-import { hasWon, isEndlessUnlocked, isNightUnlocked, progressStore, recordEndless, recordNight, withMuted } from '../progress';
+import { cuesForEvents } from '../audio/cues';
+import { sfx, toggleMuted } from '../audio/sfx';
+import { BenchCrowd, benchData } from '../bench';
+import { hasWon, isEndlessUnlocked, isNightUnlocked, progressStore, recordEndless, recordNight } from '../progress';
 import { GAME_DATA } from '../sim/data';
 import { cellsInRadius } from '../sim/light';
 import { Simulation, type SimMode } from '../sim/simulation';
@@ -7,6 +10,7 @@ import type { NightDef, PlaceResult, SimEvent } from '../sim/types';
 import { lossTip } from '../tips';
 import { Tutorial, type HintTarget } from '../tutorial';
 import { spriteKey } from '../ui/art';
+import { BenchMeter } from '../ui/BenchMeter';
 import { BoardView, DEPTH } from '../ui/BoardView';
 import { CardTray, REMOVE_TOOL } from '../ui/CardTray';
 import { Effects } from '../ui/Effects';
@@ -17,7 +21,14 @@ import { COLORS, CSS_COLORS, FONT_SANS, GAME_WIDTH, HUD_HEIGHT, TRAY_TOP, type C
 import type { PauseSceneData } from './PauseScene';
 import type { ResultSceneData } from './ResultScene';
 
-export type GameSceneData = { readonly mode: 'night'; readonly night: number } | { readonly mode: 'endless'; readonly seed?: number };
+export type GameSceneData =
+  | { readonly mode: 'night'; readonly night: number }
+  | { readonly mode: 'endless'; readonly seed?: number }
+  /** The performance check (?bench): a crowd of pests that never thins out. */
+  | { readonly mode: 'bench' };
+
+/** A night or an endless run: the games that end with a result. */
+export type PlayData = Exclude<GameSceneData, { readonly mode: 'bench' }>;
 
 /** At most this many simulation ticks per frame; a longer stall is dropped rather than fast-forwarded. */
 const MAX_TICKS_PER_FRAME = 8;
@@ -58,6 +69,9 @@ export class GameScene extends Phaser.Scene {
   /** Defenders placed this night, by type, for the advice after a loss. */
   readonly #placed = new Map<string, number>();
   #data!: GameSceneData;
+  /** Only in the benchmark. */
+  #bench: BenchCrowd | null = null;
+  #meter: BenchMeter | null = null;
 
   constructor() {
     super('Game');
@@ -69,7 +83,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   init(data: GameSceneData): void {
-    this.#data = data.mode === 'night' || data.mode === 'endless' ? data : { mode: 'night', night: 1 };
+    this.#data = data.mode === 'night' || data.mode === 'endless' || data.mode === 'bench' ? data : { mode: 'night', night: 1 };
     this.#accumulator = 0;
     this.#clock = 0;
     this.#finished = false;
@@ -81,7 +95,14 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     const mode = this.#modeFor(this.#data);
     this.#night = mode.kind === 'night' ? mode.night : null;
-    this.#sim = new Simulation({ mode, ...(this.#data.mode === 'endless' && this.#data.seed !== undefined ? { seed: this.#data.seed } : {}) });
+    if (this.#data.mode === 'bench') {
+      this.#sim = new Simulation({ mode, seed: 1, data: benchData(GAME_DATA) });
+      this.#bench = new BenchCrowd();
+      this.#bench.setUp(this.#sim);
+    } else {
+      this.#sim = new Simulation({ mode, ...(this.#data.mode === 'endless' && this.#data.seed !== undefined ? { seed: this.#data.seed } : {}) });
+      this.#bench = null;
+    }
     const sim = this.#sim;
     const progress = progressStore().value;
 
@@ -118,6 +139,7 @@ export class GameScene extends Phaser.Scene {
       this.#hints = null;
     }
 
+    this.#meter = this.#bench === null ? null : new BenchMeter(this);
     this.#bindInput();
     this.#tray.update();
     this.#hud.update(sim);
@@ -133,6 +155,7 @@ export class GameScene extends Phaser.Scene {
     const frameDelta = Math.min(delta, 250);
     this.#clock += frameDelta;
     const sim = this.#sim;
+    this.#bench?.keepBusy(sim);
     if (sim.status === 'running') {
       const step = 1000 / sim.tps;
       this.#accumulator += frameDelta;
@@ -158,6 +181,7 @@ export class GameScene extends Phaser.Scene {
     this.#hud.update(sim);
     this.#tray.update();
     this.#drawPreview();
+    this.#meter?.setPests(sim.pests.length);
     if (this.#tutorial !== null && this.#hints !== null) {
       const hint = this.#tutorial.update(sim);
       const geo = this.#board.geometry;
@@ -173,6 +197,9 @@ export class GameScene extends Phaser.Scene {
     if (data.mode === 'endless') {
       return { kind: 'endless' };
     }
+    if (data.mode === 'bench') {
+      return { kind: 'sandbox' };
+    }
     const night = GAME_DATA.nights.find((entry) => entry.id === data.night) ?? GAME_DATA.nights[0];
     if (night === undefined) {
       throw new Error('No nights defined');
@@ -181,6 +208,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   #title(): string {
+    if (this.#data.mode === 'bench') {
+      return 'Benchmark';
+    }
     return this.#night === null ? 'Endless night' : `Night ${this.#night.id} · ${this.#night.title}`;
   }
 
@@ -283,8 +313,11 @@ export class GameScene extends Phaser.Scene {
     }
     const next = id !== null && this.#tray.selected === id ? null : id;
     if (next !== null && next !== REMOVE_TOOL && this.#sim.isLocked(next)) {
-      this.#showToast(PLACE_MESSAGES.locked);
+      this.#refuse(PLACE_MESSAGES.locked);
       return;
+    }
+    if (next !== this.#tray.selected) {
+      sfx().play(next === null ? 'cancel' : 'select');
     }
     this.#tray.select(next);
     if (next !== null && next !== REMOVE_TOOL) {
@@ -306,7 +339,7 @@ export class GameScene extends Phaser.Scene {
       this.#tray.select(null);
       this.#handleEvents(this.#sim.drainEvents());
     } else {
-      this.#showToast(PLACE_MESSAGES[result]);
+      this.#refuse(PLACE_MESSAGES[result]);
     }
   }
 
@@ -314,7 +347,7 @@ export class GameScene extends Phaser.Scene {
     const refund = this.#sim.remove(cell.col, cell.row);
     if (refund === null) {
       if (this.#tray.selected === REMOVE_TOOL) {
-        this.#showToast('Nothing to remove there');
+        this.#refuse('Nothing to remove there');
       }
       return;
     }
@@ -322,7 +355,9 @@ export class GameScene extends Phaser.Scene {
     this.#handleEvents(this.#sim.drainEvents());
   }
 
-  #showToast(message: string): void {
+  /** Says why an action did not happen, with a buzz. */
+  #refuse(message: string): void {
+    sfx().play('denied');
     this.tweens.killTweensOf(this.#toast);
     this.#toast.setText(message).setAlpha(1);
     this.tweens.add({ targets: this.#toast, alpha: 0, delay: 1100, duration: 400 });
@@ -333,32 +368,47 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const data: PauseSceneData = { game: this.#data, title: this.#title() };
+    sfx().play('click');
     this.scene.launch('Pause', data);
     this.scene.pause();
   }
 
   #toggleSound(): void {
-    const progress = progressStore().update((p) => withMuted(p, !p.muted));
-    this.#hud.setMuted(progress.muted);
+    this.#hud.setMuted(toggleMuted());
   }
 
   // ------------------------------------------------------------ events
 
   #handleEvents(events: readonly SimEvent[]): void {
+    if (events.length === 0) {
+      return;
+    }
+    sfx().playCues(cuesForEvents(events));
     for (const event of events) {
       this.#effects.handle(event);
       if (event.type === 'placed') {
         const id = event.defender.def.id;
         this.#placed.set(id, (this.#placed.get(id) ?? 0) + 1);
+      } else if (event.type === 'unlocked') {
+        const card = this.#tray.cardPosition(event.defenderId);
+        if (card !== null) {
+          this.#effects.sparkle(card.x, card.y);
+        }
       } else if (event.type === 'won' || event.type === 'lost') {
-        this.#finish(event.type === 'won');
+        if (this.#bench === null) {
+          this.#finish(event.type === 'won');
+        } else {
+          // The benchmark keeps going; it only ends if a burst eats every Page in one frame.
+          this.scene.restart(this.#data);
+        }
       }
     }
   }
 
   /** Saves the result straight away, then shows the result card once the last effects have played. */
   #finish(won: boolean): void {
-    if (this.#finished) {
+    const game = this.#data;
+    if (this.#finished || game.mode === 'bench') {
       return;
     }
     this.#finished = true;
@@ -379,7 +429,7 @@ export class GameScene extends Phaser.Scene {
       store.update((p) => recordEndless(p, sim.score, sim.waves.waveNumber));
     }
     const result: ResultSceneData = {
-      game: this.#data,
+      game,
       won,
       title: this.#title(),
       pages: sim.pages,

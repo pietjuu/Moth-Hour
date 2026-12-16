@@ -1,7 +1,8 @@
 import * as Phaser from 'phaser';
+import { toggleMuted } from '../audio/sfx';
 import { formatScore } from '../format';
 import { isApiHealthy } from '../net/api';
-import { isEndlessUnlocked, progressStore, withMuted } from '../progress';
+import { isEndlessUnlocked, progressStore } from '../progress';
 import { GAME_DATA } from '../sim/data';
 import { spriteKey } from '../ui/art';
 import { COLORS, CSS_COLORS, FONT_SANS, FONT_SERIF, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
@@ -151,7 +152,7 @@ export class TitleScene extends Phaser.Scene {
     const icon = (): string => (progressStore().value.muted ? 'icon-sound-off' : 'icon-sound-on');
     const button = this.add.image(GAME_WIDTH - 40, 40, icon()).setInteractive({ useHandCursor: true });
     const toggle = (): void => {
-      progressStore().update((p) => withMuted(p, !p.muted));
+      toggleMuted();
       button.setTexture(icon());
     };
     button.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, toggle);

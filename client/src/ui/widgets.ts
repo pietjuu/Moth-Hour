@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
 import { onKeyDown } from './keys';
 import { COLORS, CSS_COLORS, FONT_SANS } from './layout';
 
@@ -110,10 +111,13 @@ export class Button {
     return this;
   }
 
-  /** Presses the button (keyboard or pointer). Disabled buttons ignore it. */
+  /** Presses the button (keyboard or pointer). Disabled buttons only buzz. */
   activate(): void {
     if (this.#enabled) {
+      sfx().play('click');
       this.#options.onClick();
+    } else {
+      sfx().play('denied');
     }
   }
 

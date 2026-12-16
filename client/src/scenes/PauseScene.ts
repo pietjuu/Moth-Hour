@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
-import { progressStore, withMuted } from '../progress';
+import { toggleMuted } from '../audio/sfx';
+import { progressStore } from '../progress';
 import { COLORS, CSS_COLORS, FONT_SANS, FONT_SERIF, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { isLetter, onKeyDown } from '../ui/keys';
 import { Button, MenuNav } from '../ui/widgets';
@@ -74,8 +75,7 @@ export class PauseScene extends Phaser.Scene {
       label: progressStore().value.muted ? 'Sound: off' : 'Sound: on',
       tone: 'secondary',
       onClick: () => {
-        const progress = progressStore().update((p) => withMuted(p, !p.muted));
-        sound.setLabel(progress.muted ? 'Sound: off' : 'Sound: on');
+        sound.setLabel(toggleMuted() ? 'Sound: off' : 'Sound: on');
       },
     });
     buttons.push(sound);

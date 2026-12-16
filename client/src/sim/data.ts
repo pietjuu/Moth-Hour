@@ -344,6 +344,28 @@ function parseWave(raw: unknown, path: string, pests: ReadonlyMap<string, PestDe
   };
 }
 
+/** The card tray fits six cards, picked with keys 1 to 6. */
+export const MAX_ROSTER = 6;
+
+/** The defenders offered as cards on a night (or in endless mode), in card order. */
+function parseRoster(raw: unknown, path: string, defenders: ReadonlyMap<string, DefenderDef>): string[] {
+  const roster = array(raw, path).map((id, i) => {
+    const value = text(id, `${path}[${i}]`);
+    if (!defenders.has(value)) {
+      throw new DataError(`${path}[${i}]`, `unknown defender "${value}"`);
+    }
+    return value;
+  });
+  if (roster.length === 0 || roster.length > MAX_ROSTER) {
+    throw new DataError(path, `needs 1 to ${MAX_ROSTER} defenders (the card tray holds ${MAX_ROSTER}), got ${roster.length}`);
+  }
+  const repeated = roster.find((id, i) => roster.indexOf(id) !== i);
+  if (repeated !== undefined) {
+    throw new DataError(path, `"${repeated}" is listed twice`);
+  }
+  return roster;
+}
+
 function parseNight(
   raw: unknown,
   path: string,
@@ -353,13 +375,7 @@ function parseNight(
 ): NightDef {
   const json = object(raw, path);
   onlyKeys(json, path, ['id', 'title', 'tagline', 'seed', 'defenders', 'introduces', 'firstWaveDelay', 'waves']);
-  const nightDefenders = array(json['defenders'], `${path}.defenders`).map((id, i) => {
-    const value = text(id, `${path}.defenders[${i}]`);
-    if (!defenders.has(value)) {
-      throw new DataError(`${path}.defenders[${i}]`, `unknown defender "${value}"`);
-    }
-    return value;
-  });
+  const nightDefenders = parseRoster(json['defenders'], `${path}.defenders`, defenders);
   const introduces = array(json['introduces'], `${path}.introduces`).map((rawIntro, i): Introduction => {
     const iPath = `${path}.introduces[${i}]`;
     const intro = object(rawIntro, iPath);
@@ -433,11 +449,7 @@ function parseEndless(
     throw new DataError(`${path}.pests`, 'at least one pest must appear from wave 1');
   }
   return {
-    defenders: array(json['defenders'], `${path}.defenders`).map((id, i) => {
-      const value = text(id, `${path}.defenders[${i}]`);
-      if (!defenders.has(value)) throw new DataError(`${path}.defenders[${i}]`, `unknown defender "${value}"`);
-      return value;
-    }),
+    defenders: parseRoster(json['defenders'], `${path}.defenders`, defenders),
     firstWaveDelay: number(json['firstWaveDelay'], `${path}.firstWaveDelay`, { min: 0 }),
     breather: number(json['breather'], `${path}.breather`, { min: 0 }),
     maxWait: number(json['maxWait'], `${path}.maxWait`, { min: 0 }),

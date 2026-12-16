@@ -92,6 +92,8 @@ interface PestView {
 }
 
 interface Warning {
+  /** The shelf opening, glowing while a pest is about to crawl out of it. */
+  readonly glow: Phaser.GameObjects.Image;
   readonly icon: Phaser.GameObjects.Image;
   pest: string;
 }
@@ -102,9 +104,9 @@ export class BoardView {
   readonly geometry: BoardGeometry;
   readonly #scene: Phaser.Scene;
   readonly #sim: Simulation;
-  readonly #light: Phaser.GameObjects.Graphics;
+  /** One wash per cell, shown where lamps reach; index row * cols + col. */
+  readonly #lightCells: Phaser.GameObjects.Image[] = [];
   readonly #bars: Phaser.GameObjects.Graphics;
-  readonly #warningGlow: Phaser.GameObjects.Graphics;
   readonly #warnings: Warning[] = [];
   readonly #soonest: (UpcomingSpawn | null)[];
   readonly #defenders = new Map<number, DefenderView>();
@@ -121,12 +123,20 @@ export class BoardView {
     this.#sim = sim;
     this.geometry = new BoardGeometry(sim.cols, sim.rows);
     this.#drawBackground();
-    this.#light = scene.add.graphics().setDepth(DEPTH.light);
+    const geo = this.geometry;
+    for (let row = 0; row < sim.rows; row++) {
+      for (let col = 0; col < sim.cols; col++) {
+        this.#lightCells.push(
+          scene.add.image(geo.x + col * geo.cell, geo.y + row * geo.cell, 'ui-light-1').setOrigin(0, 0).setDepth(DEPTH.light).setVisible(false),
+        );
+      }
+    }
     this.#bars = scene.add.graphics().setDepth(DEPTH.bars);
-    this.#warningGlow = scene.add.graphics().setDepth(DEPTH.warning);
     for (let col = 0; col < sim.cols; col++) {
-      const icon = scene.add.image(this.geometry.colX(col), this.#slotCentreY(), '__DEFAULT').setVisible(false).setDepth(DEPTH.warning);
-      this.#warnings.push({ icon, pest: '' });
+      const slot = geo.slot(col);
+      const glow = scene.add.image(slot.x, slot.y, 'ui-slot').setOrigin(0, 0).setDepth(DEPTH.warning).setVisible(false);
+      const icon = scene.add.image(geo.colX(col), slot.y + slot.height / 2, '__DEFAULT').setVisible(false).setDepth(DEPTH.warning);
+      this.#warnings.push({ glow, icon, pest: '' });
     }
     this.#soonest = new Array<UpcomingSpawn | null>(sim.cols).fill(null);
   }
@@ -192,10 +202,6 @@ export class BoardView {
   }
 
   // ------------------------------------------------------------ background
-
-  #slotCentreY(): number {
-    return (HUD_HEIGHT + 6 + this.geometry.y) / 2;
-  }
 
   #drawBackground(): void {
     const g = this.#scene.make.graphics({}, false);
@@ -273,7 +279,8 @@ export class BoardView {
     g.fillRect(geo.x - 10, HUD_HEIGHT, geo.width + 20, geo.y - HUD_HEIGHT);
     g.fillStyle(0x221608, 1);
     for (let col = 0; col < geo.cols; col++) {
-      g.fillRoundedRect(geo.x + col * geo.cell + geo.cell * 0.2, HUD_HEIGHT + 6, geo.cell * 0.6, geo.y - HUD_HEIGHT - 6, 6);
+      const slot = geo.slot(col);
+      g.fillRoundedRect(slot.x, slot.y, slot.width, slot.height, 6);
     }
 
     // The reading desk at the bottom of the aisles.
@@ -297,22 +304,16 @@ export class BoardView {
       return;
     }
     this.#lightVersion = this.#sim.lightVersion;
-    const geo = this.geometry;
-    const g = this.#light;
-    g.clear();
     const light = this.#sim.light;
-    for (let row = 0; row < geo.rows; row++) {
-      for (let col = 0; col < geo.cols; col++) {
-        const count = light[row * geo.cols + col] ?? 0;
-        if (count === 0) {
-          continue;
-        }
-        g.fillStyle(COLORS.amber, count > 1 ? 0.3 : 0.22);
-        g.fillRect(geo.x + col * geo.cell, geo.y + row * geo.cell, geo.cell, geo.cell);
-        g.lineStyle(2, COLORS.amberLight, 0.18);
-        g.strokeRect(geo.x + col * geo.cell + 1, geo.y + row * geo.cell + 1, geo.cell - 2, geo.cell - 2);
+    this.#lightCells.forEach((cell, index) => {
+      const count = light[index] ?? 0;
+      if (count === 0) {
+        cell.setVisible(false);
+      } else {
+        // Brighter where two lamps overlap.
+        cell.setTexture(count > 1 ? 'ui-light-2' : 'ui-light-1').setVisible(true);
       }
-    }
+    });
   }
 
   // ------------------------------------------------------------ defenders
@@ -563,26 +564,24 @@ export class BoardView {
         soonest[spawn.col] = spawn;
       }
     }
-    const g = this.#warningGlow;
-    g.clear();
-    const geo = this.geometry;
-    const slotTop = HUD_HEIGHT + 6;
-    const slotHeight = geo.y - slotTop;
-    const slotWidth = geo.cell * 0.6;
+    const slot = this.geometry.slot(0);
     const pulse = 0.5 + 0.5 * Math.sin(time / 130);
     this.#warnings.forEach((warning, col) => {
       const spawn = soonest[col] ?? null;
       if (spawn === null) {
+        warning.glow.setVisible(false);
         warning.icon.setVisible(false);
         return;
       }
-      g.fillStyle(spawn.pest.boss ? COLORS.danger : COLORS.amber, 0.16 + 0.22 * pulse);
-      g.fillRoundedRect(geo.x + col * geo.cell + geo.cell * 0.2, slotTop, slotWidth, slotHeight, 6);
+      warning.glow
+        .setTint(spawn.pest.boss ? COLORS.danger : COLORS.amber)
+        .setAlpha(0.16 + 0.22 * pulse)
+        .setVisible(true);
       const icon = warning.icon;
       if (warning.pest !== spawn.pest.id) {
         warning.pest = spawn.pest.id;
         icon.setTexture(spriteKey(spawn.pest.id));
-        icon.setScale(Math.min((slotHeight * 0.92) / icon.height, (slotWidth * 0.8) / icon.width));
+        icon.setScale(Math.min((slot.height * 0.92) / icon.height, (slot.width * 0.8) / icon.width));
       }
       icon.setVisible(true).setAlpha(0.55 + 0.45 * pulse);
     });

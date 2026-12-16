@@ -155,8 +155,11 @@ export interface KeyValueStorage {
   setItem(key: string, value: string): void;
 }
 
+export type ProgressListener = (progress: Progress) => void;
+
 export class ProgressStore {
   readonly #storage: KeyValueStorage | null;
+  readonly #listeners = new Set<ProgressListener>();
   #progress: Progress;
   #saved = true;
 
@@ -177,7 +180,18 @@ export class ProgressStore {
   update(change: (progress: Progress) => Progress): Progress {
     this.#progress = change(this.#progress);
     this.#save();
+    for (const listener of this.#listeners) {
+      listener(this.#progress);
+    }
     return this.#progress;
+  }
+
+  /** Calls `listener` after every change; returns a function that stops it. */
+  subscribe(listener: ProgressListener): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
   }
 
   #load(): Progress {

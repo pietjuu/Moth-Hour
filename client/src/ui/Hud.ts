@@ -149,7 +149,10 @@ export class Hud {
     const waves = sim.waves;
     const total = waves.total;
     let wave: string;
-    if (waves.waveNumber === 0) {
+    if (sim.mode.kind === 'sandbox') {
+      // The benchmark sends pests in by hand, so there is no wave to wait for.
+      wave = `${sim.pests.length} pests`;
+    } else if (waves.waveNumber === 0) {
       wave = 'Get ready';
     } else if (total === null) {
       wave = `Wave ${waves.waveNumber}`;
@@ -198,10 +201,11 @@ export class Hud {
     this.#shownBossHp = boss.hp;
     const g = this.#bossBar;
     const x = GAME_WIDTH / 2 - BOSS_BAR_WIDTH / 2;
+    // Plain rectangles: graphics are redrawn every frame, and rounded corners cost far more.
     g.clear();
     g.fillStyle(0x02040b, 0.9);
-    g.fillRoundedRect(x - 2, 23, BOSS_BAR_WIDTH + 4, 8, 3);
+    g.fillRect(x - 2, 23, BOSS_BAR_WIDTH + 4, 8);
     g.fillStyle(COLORS.danger, 1);
-    g.fillRoundedRect(x, 24, Math.max(0, BOSS_BAR_WIDTH * Math.min(1, boss.hp / boss.maxHp)), 6, 2);
+    g.fillRect(x, 24, Math.max(0, BOSS_BAR_WIDTH * Math.min(1, boss.hp / boss.maxHp)), 6);
   }
 }

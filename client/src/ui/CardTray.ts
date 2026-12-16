@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import type { Simulation } from '../sim/simulation';
 import type { DefenderDef } from '../sim/types';
-import { spriteKey } from './art';
+import { CARD, PANEL_MARGIN, spriteKey } from './art';
 import { DEPTH } from './BoardView';
 import { COLORS, CSS_COLORS, FONT_SANS, GAME_WIDTH, TRAY_HEIGHT, TRAY_TOP } from './layout';
 
@@ -15,25 +15,26 @@ export const REMOVE_TOOL = 'remove';
 interface Card {
   readonly def: DefenderDef;
   readonly container: Phaser.GameObjects.Container;
-  readonly frame: Phaser.GameObjects.Graphics;
+  readonly frame: Phaser.GameObjects.Image;
   readonly icon: Phaser.GameObjects.Image;
   readonly cost: Phaser.GameObjects.Text;
-  readonly shade: Phaser.GameObjects.Graphics;
+  /** Darkens the card from the bottom while it cools down. */
+  readonly shade: Phaser.GameObjects.Image;
   readonly lock: Phaser.GameObjects.Image;
   readonly baseY: number;
   state: string;
 }
 
-const CARD_WIDTH = 92;
-const CARD_HEIGHT = 100;
-const REMOVE_WIDTH = 70;
+const CARD_WIDTH = CARD.width;
+const CARD_HEIGHT = CARD.height;
+const REMOVE_WIDTH = CARD.removeWidth;
 const GAP = 8;
 
 export class CardTray {
   readonly #sim: Simulation;
   readonly #cards: Card[] = [];
   readonly #remove: Phaser.GameObjects.Container;
-  readonly #removeFrame: Phaser.GameObjects.Graphics;
+  readonly #removeFrame: Phaser.GameObjects.Image;
   #selected: string | null = null;
 
   constructor(scene: Phaser.Scene, sim: Simulation, onSelect: (id: string) => void) {
@@ -55,7 +56,7 @@ export class CardTray {
         return;
       }
       const container = scene.add.container(x + CARD_WIDTH / 2, y + CARD_HEIGHT / 2).setDepth(DEPTH.tray);
-      const frame = scene.add.graphics();
+      const frame = scene.add.image(0, 0, 'ui-card');
       const icon = scene.add.image(0, -10, spriteKey(id)).setScale(0.68);
       const key = scene.add
         .text(-CARD_WIDTH / 2 + 8, -CARD_HEIGHT / 2 + 5, String(index + 1), { fontFamily: FONT_SANS, fontSize: '15px', color: '#5a4a32', fontStyle: 'bold' });
@@ -63,7 +64,7 @@ export class CardTray {
       const cost = scene.add
         .text(-3, CARD_HEIGHT / 2 - 16, String(def.cost), { fontFamily: FONT_SANS, fontSize: '19px', color: CSS_COLORS.navy, fontStyle: 'bold' })
         .setOrigin(0, 0.5);
-      const shade = scene.add.graphics();
+      const shade = scene.add.image(0, 0, 'ui-card-shade').setVisible(false);
       const lock = scene.add.image(0, -6, 'icon-lock').setVisible(false);
       container.add([frame, icon, key, inkIcon, cost, shade, lock]);
       container.setSize(CARD_WIDTH, CARD_HEIGHT);
@@ -77,7 +78,7 @@ export class CardTray {
     });
 
     this.#remove = scene.add.container(x + REMOVE_WIDTH / 2, y + CARD_HEIGHT / 2).setDepth(DEPTH.tray);
-    this.#removeFrame = scene.add.graphics();
+    this.#removeFrame = scene.add.image(0, 0, 'ui-remove');
     const removeIcon = scene.add.image(0, -12, 'icon-remove');
     const removeLabel = scene.add
       .text(0, CARD_HEIGHT / 2 - 18, 'Remove', { fontFamily: FONT_SANS, fontSize: '14px', color: CSS_COLORS.cream })
@@ -133,34 +134,24 @@ export class CardTray {
         continue;
       }
       card.state = state;
-      const f = card.frame;
-      f.clear();
-      f.fillStyle(locked ? COLORS.navyLight : COLORS.cream, 1);
-      f.fillRoundedRect(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 10);
-      f.lineStyle(selected ? 4 : 2, selected ? COLORS.amber : COLORS.creamDark, 1);
-      f.strokeRoundedRect(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 10);
+      card.frame.setTexture(locked ? 'ui-card-locked' : selected ? 'ui-card-selected' : 'ui-card');
       card.container.y = selected ? card.baseY - 8 : card.baseY;
       card.lock.setVisible(locked);
       card.icon.setVisible(!locked);
       card.icon.setAlpha(affordable ? 1 : 0.45);
       card.cost.setColor(affordable ? CSS_COLORS.navy : '#a0473f');
-      const s = card.shade;
-      s.clear();
+      const shade = card.shade;
       if (!locked && cooldown > 0) {
-        s.fillStyle(COLORS.navy, 0.62);
-        const height = CARD_HEIGHT * cooldown;
-        s.fillRoundedRect(-CARD_WIDTH / 2, CARD_HEIGHT / 2 - height, CARD_WIDTH, height, Math.min(10, height / 2));
+        // Show the bottom part of the full-card shade: it drains downwards as the card gets ready.
+        const height = Math.round(CARD_HEIGHT * cooldown);
+        shade.setCrop(0, PANEL_MARGIN + CARD_HEIGHT - height, shade.width, height + PANEL_MARGIN).setVisible(true);
+      } else {
+        shade.setVisible(false);
       }
     }
   }
 
   #drawRemove(): void {
-    const selected = this.#selected === REMOVE_TOOL;
-    const f = this.#removeFrame;
-    f.clear();
-    f.fillStyle(selected ? COLORS.navyLight : COLORS.navyMid, 1);
-    f.fillRoundedRect(-REMOVE_WIDTH / 2, -CARD_HEIGHT / 2, REMOVE_WIDTH, CARD_HEIGHT, 10);
-    f.lineStyle(selected ? 4 : 2, selected ? COLORS.amber : COLORS.navyLight, 1);
-    f.strokeRoundedRect(-REMOVE_WIDTH / 2, -CARD_HEIGHT / 2, REMOVE_WIDTH, CARD_HEIGHT, 10);
+    this.#removeFrame.setTexture(this.#selected === REMOVE_TOOL ? 'ui-remove-selected' : 'ui-remove');
   }
 }

@@ -168,12 +168,22 @@ export class Effects {
       case 'waveCleared':
         this.#waveCleared(event.bonus);
         break;
+      case 'won':
+        this.#dawn();
+        break;
+      case 'lost':
+        this.#bookEaten();
+        break;
+      // Projectiles are drawn by the board, and the tray shows a card unlocking.
       case 'shot':
       case 'unlocked':
-      case 'won':
-      case 'lost':
         break;
     }
+  }
+
+  /** A ring of sparks, such as on a card that has just become available. */
+  sparkle(x: number, y: number): void {
+    this.#radial('spark', x, y, 12, 150, { life: 520, scale: [0.8, 0.2], alpha: [1, 0], tint: COLORS.amberLight, additive: true, depth: DEPTH.overlay });
   }
 
   /** Advances every effect by `dt` ms of game time (0 while paused). */
@@ -637,6 +647,55 @@ export class Effects {
     }
     const subtitle = total === null ? '' : wave === total && total > 1 ? 'The last wave of the night' : `of ${total}`;
     this.banner(`Wave ${wave}`, subtitle);
+  }
+
+  // ------------------------------------------------------------ the end of the night
+
+  /** A wash over the board that the result card appears on top of. Light adds to the board; shadow covers it. */
+  #wash(kind: 'light' | 'shadow', top: number, bottom: number, alphaTop: number, alphaBottom: number, duration: number): void {
+    const geo = this.#board.geometry;
+    const wash = this.#scene.add.graphics().setDepth(DEPTH.effects - 1).setAlpha(0);
+    if (kind === 'light') {
+      wash.setBlendMode(Phaser.BlendModes.ADD);
+    }
+    wash.fillGradientStyle(top, top, bottom, bottom, alphaTop, alphaTop, alphaBottom, alphaBottom);
+    wash.fillRect(geo.x, geo.y, geo.width, geo.height);
+    this.#scene.tweens.add({ targets: wash, alpha: 1, duration, ease: 'Sine.Out' });
+  }
+
+  /** Won: morning light reaches the aisles and the saved pages glint. */
+  #dawn(): void {
+    this.#wash('light', COLORS.amberDeep, COLORS.amber, 0.36, 0.12, 1100);
+    this.#scene.cameras.main.flash(450, 255, 236, 200);
+    const pages = this.#sim.pages;
+    for (let i = 1; i <= pages; i++) {
+      const page = this.#hud.nextPagePosition(i);
+      for (let k = 0; k < 4; k++) {
+        this.#spawn('spark', page.x + (Math.random() - 0.5) * 18, page.y - 6, {
+          life: 900,
+          delay: k * 110 + i * 40,
+          vx: (Math.random() - 0.5) * 40,
+          vy: -80 - Math.random() * 70,
+          scale: [0.9, 0.25],
+          alpha: [1, 0],
+          fadeAt: 0.3,
+          tint: COLORS.amberLight,
+          additive: true,
+          depth: DEPTH.hud + 1,
+        });
+      }
+    }
+    const total = this.#sim.data.balance.pages;
+    this.banner('First light', pages >= total ? 'Every page is safe' : `${pages} of ${total} pages saved`, 'good');
+  }
+
+  /** Lost: the lamps seem to gutter and a cold shadow falls over the aisles. */
+  #bookEaten(): void {
+    this.#wash('shadow', COLORS.night, COLORS.danger, 0.55, 0.3, 900);
+    this.#scene.cameras.main.shake(420, 0.01);
+    this.#scene.cameras.main.flash(260, 120, 24, 24);
+    const subtitle = this.#sim.mode.kind === 'endless' ? `The library held until wave ${this.#sim.waves.waveNumber}` : 'The pests have the book';
+    this.banner('Not a page left', subtitle, 'boss');
   }
 
   #waveCleared(bonus: number): void {

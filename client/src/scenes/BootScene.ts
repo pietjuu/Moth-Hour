@@ -48,13 +48,18 @@ export class BootScene extends Phaser.Scene {
 
     const { cols, rows } = GAME_DATA.balance.board;
     const art = buildArt(
-      new BoardGeometry(cols, rows).cell,
+      new BoardGeometry(cols, rows),
       GAME_DATA.defenders.map((def) => def.id),
       GAME_DATA.pests.map((def) => def.id),
     );
     addSvgTextures(this.textures, art).then(
       () => {
-        this.scene.start('Title');
+        // ?bench in the address opens the performance check instead of the title.
+        if (new URLSearchParams(window.location.search).has('bench')) {
+          this.scene.start('Game', { mode: 'bench' });
+        } else {
+          this.scene.start('Title');
+        }
       },
       (error: unknown) => {
         status.setText(error instanceof Error ? error.message : 'The art could not be drawn.');

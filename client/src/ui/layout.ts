@@ -96,4 +96,10 @@ export class BoardGeometry {
   get bottom(): number {
     return this.y + this.height;
   }
+
+  /** The gap in the shelf above a column, where its pests crawl out. */
+  slot(col: number): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } {
+    const top = HUD_HEIGHT + 6;
+    return { x: this.x + (col + 0.2) * this.cell, y: top, width: this.cell * 0.6, height: this.y - top };
+  }
 }

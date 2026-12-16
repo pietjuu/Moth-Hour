@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import './style.css';
+import { installSound, sfx } from './audio/sfx';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { LeaderboardScene } from './scenes/LeaderboardScene';
@@ -28,13 +29,20 @@ const game = new Phaser.Game({
   dom: {
     createContainer: true,
   },
+  // Sound comes from src/audio, which makes its own audio context on the first
+  // click; Phaser's sound system (and its second context) is not needed.
+  audio: {
+    noAudio: true,
+  },
   scene: [BootScene, TitleScene, NightSelectScene, GameScene, PauseScene, ResultScene, LeaderboardScene],
 });
 
-// The dev server exposes the game for poking at it from the browser console;
-// production builds leave this out.
+installSound();
+
+// The dev server exposes the game and its sound engine for poking at them from
+// the browser console; production builds leave this out.
 if (import.meta.env.DEV) {
-  (window as unknown as { mothHour: Phaser.Game }).mothHour = game;
+  Object.assign(window, { mothHour: game, mothHourSound: sfx() });
 }
 
 export default game;

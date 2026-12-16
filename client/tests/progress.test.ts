@@ -156,4 +156,15 @@ describe('ProgressStore', () => {
     expect(isNightUnlocked(store.value, 2)).toBe(true);
     expect(store.saved).toBe(false);
   });
+
+  it('tells listeners about every change until they stop listening', () => {
+    const store = new ProgressStore(null);
+    const seen: boolean[] = [];
+    const stop = store.subscribe((progress) => seen.push(progress.muted));
+    store.update((p) => withMuted(p, true));
+    store.update((p) => withMuted(p, false));
+    stop();
+    store.update((p) => withMuted(p, true));
+    expect(seen).toEqual([true, false]);
+  });
 });

@@ -105,6 +105,18 @@ describe('game data', () => {
     expect(() => buildGameData(order)).toThrow('nights[1].id');
   });
 
+  it('keeps every roster within the six-card tray, without repeats', () => {
+    const crowded = rawData();
+    crowded.endless.defenders = [...crowded.endless.defenders, 'inkwell'];
+    expect(() => buildGameData(crowded)).toThrow('endless.defenders: needs 1 to 6 defenders');
+    const repeated = rawData();
+    repeated.nights[0]!.defenders = ['inkwell', 'slinger', 'inkwell'];
+    expect(() => buildGameData(repeated)).toThrow('nights[0].defenders: "inkwell" is listed twice');
+    const empty = rawData();
+    empty.nights[2]!.defenders = [];
+    expect(() => buildGameData(empty)).toThrow('nights[2].defenders');
+  });
+
   it('rejects a defender with two timed abilities', () => {
     const raw = rawData();
     (raw.defenders[0] as Record<string, unknown>)['shoot'] = { damage: 1, interval: 1, projectileSpeed: 5 };

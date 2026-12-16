@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
 import { hasWon, isNightUnlocked, nightRecord, progressStore } from '../progress';
 import { GAME_DATA } from '../sim/data';
 import type { DefenderDef, Introduction, NightDef, PestDef } from '../sim/types';
@@ -100,7 +101,10 @@ class NightCard implements Focusable {
 
   activate(): void {
     if (this.enabled) {
+      sfx().play('click');
       this.#onPick();
+    } else {
+      sfx().play('denied');
     }
   }
 

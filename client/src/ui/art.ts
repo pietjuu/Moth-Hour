@@ -5,6 +5,8 @@
  * lamplight, cream paper and ink-blue accents.
  */
 
+import type { BoardGeometry } from './layout';
+
 export interface ArtPiece {
   readonly key: string;
   /** Size in pixels to rasterise at. */
@@ -270,8 +272,66 @@ export function pestCells(id: string): number {
   return PEST_ART[id]?.cells ?? 0.7;
 }
 
-/** Every texture the game needs, sized for a board cell of `cell` pixels. */
-export function buildArt(cell: number, defenderIds: readonly string[], pestIds: readonly string[]): ArtPiece[] {
+// ------------------------------------------------------------ interface panels
+//
+// Card frames, lit cells and shelf glows are drawn once here rather than with
+// Phaser graphics, which re-trace every rounded corner on every frame.
+
+/** Defender cards in the tray, and the remove tool beside them. */
+export const CARD = { width: 92, height: 100, removeWidth: 70, radius: 10 } as const;
+/** Room around a panel so a 4 px border is not cut off. */
+export const PANEL_MARGIN = 3;
+
+interface PanelStyle {
+  readonly fill: string;
+  readonly fillOpacity?: number;
+  readonly stroke?: string;
+  readonly strokeWidth?: number;
+}
+
+function panel(key: string, width: number, height: number, radius: number, style: PanelStyle): ArtPiece {
+  const m = PANEL_MARGIN;
+  const stroke = style.stroke === undefined ? '' : ` stroke="${style.stroke}" stroke-width="${style.strokeWidth ?? 2}"`;
+  const body = `<rect x="${m}" y="${m}" width="${width}" height="${height}" rx="${radius}" fill="${style.fill}" fill-opacity="${style.fillOpacity ?? 1}"${stroke}/>`;
+  return { key, width: width + 2 * m, height: height + 2 * m, viewWidth: width + 2 * m, viewHeight: height + 2 * m, body };
+}
+
+/** A lit board cell: an amber wash with a faint rim, stronger where two lamps overlap. */
+function litCell(key: string, cell: number, opacity: number): ArtPiece {
+  const body =
+    `<rect width="${cell}" height="${cell}" fill="#ffb54d" fill-opacity="${opacity}"/>` +
+    `<rect x="1" y="1" width="${cell - 2}" height="${cell - 2}" fill="none" stroke="#ffd38a" stroke-opacity=".18" stroke-width="2"/>`;
+  return { key, width: cell, height: cell, viewWidth: cell, viewHeight: cell, body };
+}
+
+function interfacePieces(geometry: BoardGeometry): ArtPiece[] {
+  const { width, height, removeWidth, radius } = CARD;
+  const slot = geometry.slot(0);
+  const slotWidth = Math.round(slot.width);
+  const slotHeight = Math.round(slot.height);
+  return [
+    panel('ui-card', width, height, radius, { fill: '#f3e6c8', stroke: '#d9c49a', strokeWidth: 2 }),
+    panel('ui-card-selected', width, height, radius, { fill: '#f3e6c8', stroke: '#ffb54d', strokeWidth: 4 }),
+    panel('ui-card-locked', width, height, radius, { fill: '#22305a', stroke: '#d9c49a', strokeWidth: 2 }),
+    panel('ui-card-shade', width, height, radius, { fill: '#0b1226', fillOpacity: 0.62 }),
+    panel('ui-remove', removeWidth, height, radius, { fill: '#141f3d', stroke: '#22305a', strokeWidth: 2 }),
+    panel('ui-remove-selected', removeWidth, height, radius, { fill: '#22305a', stroke: '#ffb54d', strokeWidth: 4 }),
+    litCell('ui-light-1', geometry.cell, 0.22),
+    litCell('ui-light-2', geometry.cell, 0.3),
+    {
+      key: 'ui-slot',
+      width: slotWidth,
+      height: slotHeight,
+      viewWidth: slotWidth,
+      viewHeight: slotHeight,
+      body: `<rect width="${slotWidth}" height="${slotHeight}" rx="6" fill="#ffffff"/>`,
+    },
+  ];
+}
+
+/** Every texture the game needs, sized for the board's cells. */
+export function buildArt(geometry: BoardGeometry, defenderIds: readonly string[], pestIds: readonly string[]): ArtPiece[] {
+  const cell = geometry.cell;
   const size = Math.round(cell * 0.96);
   const pieces: ArtPiece[] = [];
   for (const id of defenderIds) {
@@ -308,5 +368,6 @@ export function buildArt(cell: number, defenderIds: readonly string[], pestIds: 
   small('spark', SPARK, 24, 24, 24, 24);
   small('streak', STREAK, 8, 48, 8, 48);
   small('scrap', SCRAP, 16, 14, 16, 14);
+  pieces.push(...interfacePieces(geometry));
   return pieces;
 }

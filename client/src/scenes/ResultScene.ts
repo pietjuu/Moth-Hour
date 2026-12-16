@@ -6,11 +6,11 @@ import { GAME_DATA } from '../sim/data';
 import { COLORS, CSS_COLORS, FONT_SANS, FONT_SERIF, GAME_HEIGHT, GAME_WIDTH } from '../ui/layout';
 import { NameField } from '../ui/NameField';
 import { Button, MenuNav, type Focusable } from '../ui/widgets';
-import type { GameSceneData } from './GameScene';
+import type { GameSceneData, PlayData } from './GameScene';
 import type { LeaderboardSceneData } from './LeaderboardScene';
 
 export interface ResultSceneData {
-  readonly game: GameSceneData;
+  readonly game: PlayData;
   readonly won: boolean;
   readonly title: string;
   readonly pages: number;
