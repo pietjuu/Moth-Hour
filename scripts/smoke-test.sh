@@ -31,7 +31,15 @@ curl -fsS -D "$TMP_DIR/index.headers" "$BASE_URL/" -o "$TMP_DIR/index.html" || f
 grep -q '<title>Moth Hour</title>' "$TMP_DIR/index.html" || fail "index.html has no Moth Hour title"
 grep -qi '^content-security-policy:' "$TMP_DIR/index.headers" || fail "missing Content-Security-Policy header"
 grep -qi '^x-content-type-options: nosniff' "$TMP_DIR/index.headers" || fail "missing X-Content-Type-Options header"
+if grep -qi '^cross-origin-opener-policy:' "$TMP_DIR/index.headers"; then
+  fail "Cross-Origin-Opener-Policy is set: browsers log an error for it over plain HTTP"
+fi
 pass "index.html is served with security headers"
+
+# A directory without its slash redirects; the target must not name nginx's own port.
+location="$(curl -sS -D - -o /dev/null "$BASE_URL/assets" | tr -d '\r' | awk 'tolower($1) == "location:" { print $2 }')"
+[ "$location" = "/assets/" ] || fail "redirects name a host or port (Location: $location), which breaks behind port forwarding"
+pass "redirects stay relative, so they work on any published port"
 
 script_path="$(grep -o '/assets/[^"]*\.js' "$TMP_DIR/index.html" | head -n 1)"
 [ -n "$script_path" ] || fail "index.html references no JavaScript bundle"
